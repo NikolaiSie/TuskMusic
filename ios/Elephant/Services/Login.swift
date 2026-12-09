@@ -1,0 +1,76 @@
+import FirebaseAuth
+import FirebaseCore
+import Foundation
+import GoogleSignIn
+import Observation
+import UIKit
+
+/// Who is signed in. Firebase holds the password; our server only
+/// ever sees the ID token. Without a GoogleService-Info.plist there is no login at all, so a
+/// clone of the repo still builds and runs against a laptop server.
+@MainActor @Observable
+final class Login {
+    private(set) var isSignedIn = false
+    private var listener: AuthStateDidChangeListenerHandle?
+
+    static let isConfigured = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil
+
+    /// Whether to show the sign-in screen instead of the app.
+    var needsSignIn: Bool { Self.isConfigured && !isSignedIn }
+
+    init() {
+        guard Self.isConfigured else { return }
+        FirebaseApp.configure()
+        isSignedIn = Auth.auth().currentUser != nil
+        listener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            MainActor.assumeIsolated { self?.isSignedIn = user != nil }
+        }
+    }
+
+    func signIn(email: String, password: String) async throws {
+        _ = try await Auth.auth().signIn(withEmail: email, password: password)
+    }
+
+    func createAccount(email: String, password: String) async throws {
+        _ = try await Auth.auth().createUser(withEmail: email, password: password)
+    }
+
+    /// Google's own sheet, then hand the result to Firebase. Cancelling it is not an error.
+    func signInWithGoogle() async throws {
+        guard let clientID = FirebaseApp.app()?.options.clientID,
+              let presenter = Self.topViewController() else { return }
+        GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+        let result: GIDSignInResult
+        do {
+            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter)
+        } catch GIDSignInError.canceled {
+            return
+        }
+        guard let idToken = result.user.idToken?.tokenString else { return }
+        let credential = GoogleAuthProvider.credential(withIDToken: idToken,
+                                                       accessToken: result.user.accessToken.tokenString)
+        _ = try await Auth.auth().signIn(with: credential)
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        try await Auth.auth().sendPasswordReset(withEmail: email)
+    }
+
+    func signOut() throws {
+        try Auth.auth().signOut()
+        GIDSignIn.sharedInstance.signOut()
+    }
+
+    private static func topViewController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive }
+        var top = (scene as? UIWindowScene)?.keyWindow?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+
+    /// Firebase refreshes the token when it is close to expiring.
+    nonisolated static func idToken() async throws -> String? {
+        guard FirebaseApp.app() != nil, let user = Auth.auth().currentUser else { return nil }
+        return try await user.getIDToken()
+    }
+}

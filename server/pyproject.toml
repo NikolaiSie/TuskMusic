@@ -1,0 +1,69 @@
+[project]
+name = "elephant-server"
+version = "0.1.0"
+description = "Backend for Team Elephant's melody-capture app: the API, the transcriber and the analytics page."
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
+    "pydantic-settings>=2.6",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.17",
+    "psycopg[binary]>=3.2",
+    "librosa>=1.0.0",
+    "av>=19.0.2",
+    "pyjwt[crypto]>=2.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+# Every warning fails the suite, so a deprecation is fixed when it appears, not when it breaks.
+filterwarnings = [
+    "error",
+    # Starlette wants a newer HTTP client for its test client; httpx still works. Revisit on upgrade.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+# The gate. Raise it as the MVP lands; never lower it to get a merge through.
+fail_under = 80
+show_missing = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+# E/F: errors and undefined names. I: import order. B: likely bugs.
+# UP: modern syntax. S: security (no asserts in app code, no hardcoded secrets).
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+packages = ["app"]
+strict = true
+plugins = ["pydantic.mypy"]

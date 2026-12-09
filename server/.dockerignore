@@ -1,0 +1,10 @@
+# The image gets the app, its migrations and its lockfile; nothing local or secret.
+.env
+.venv/
+var/
+tests/
+**/__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
