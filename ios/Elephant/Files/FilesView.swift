@@ -9,6 +9,7 @@ struct FilesView: View {
     @State private var isConfirmingDeletion = false
     @State private var isDeleting = false
     @State private var deletionMessage: String?
+    @State private var isSigningIn = false
 
     var body: some View {
         NavigationStack {
@@ -37,15 +38,35 @@ struct FilesView: View {
             .toolbar {
                 if Login.isConfigured, let login {
                     Menu("Account") {
-                        Button("Sign Out") { try? login.signOut() }
+                        if login.isSignedIn {
+                            Button("Sign Out") { try? login.signOut() }
+                        } else {
+                            Button("Sign In to Back Up…") { isSigningIn = true }
+                        }
                         Link("Privacy Policy", destination: APIConfig.privacyPolicy)
                         Link("Support", destination: APIConfig.support)
-                        Button("Delete Account…", role: .destructive) { isConfirmingDeletion = true }
+                        if login.isSignedIn {
+                            Button("Delete Account…", role: .destructive) { isConfirmingDeletion = true }
+                        }
                     }
                     .disabled(isDeleting)
                 }
             }
-            .refreshable { await Backup(store: store).run() }
+            .safeAreaInset(edge: .bottom) {
+                if Login.isConfigured, login?.isSignedIn == false, !store.captures.isEmpty {
+                    Button("Sign in to back up your captures", systemImage: "icloud.and.arrow.up") {
+                        isSigningIn = true
+                    }
+                    .font(.footnote)
+                    .padding(.bottom, 8)
+                }
+            }
+            .sheet(isPresented: $isSigningIn) {
+                if let login { SignInView(login: login) }
+            }
+            .refreshable {
+                if login?.backsUp == true { await Backup(store: store).run() }
+            }
             .confirmationDialog("Delete your account?", isPresented: $isConfirmingDeletion,
                                 titleVisibility: .visible) {
                 Button("Delete Account and Recordings", role: .destructive) {

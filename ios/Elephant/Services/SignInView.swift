@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Google, or an email and password for signing in or creating an account.
+/// Google, or an email and password for signing in or creating an account. Shown as a sheet:
+/// an account is optional, and only adds a backup.
 struct SignInView: View {
     let login: Login
+    @Environment(\.dismiss) private var dismiss
 
     @State private var email = ""
     @State private var password = ""
@@ -18,6 +20,10 @@ struct SignInView: View {
                         run(login.signInWithGoogle)
                     }
                     .disabled(isWorking)
+                } header: {
+                    Text("Sign in to back up your captures and get them back on a new phone. "
+                         + "Tusk works the same without an account.")
+                        .textCase(nil)
                 }
                 Section {
                     TextField("Email", text: $email)
@@ -51,6 +57,11 @@ struct SignInView: View {
                 }
             }
             .navigationTitle(isCreating ? "Create Account" : "Sign In")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
         }
     }
 

@@ -2,12 +2,12 @@
 
 The plan for getting Tusk to the public App Store, and where it stands. Tick items off as they land, and update "Where things stand" when something changes. `docs/decisions.md` says why the code is built the way it is.
 
-## Where things stand (2026-12-08)
+## Where things stand (2026-12-11)
 
 - **The app works offline (2026-12-10).** Takes are transcribed on the phone by a Swift port of the server's transcriber, which scores the same on every fragment. Captures live on the phone and are backed up to the server when it is reachable (`docs/decisions.md`). Not yet tried on a real phone: how long a 30-second take takes to read on older iPhones.
-- **The app works end to end against a laptop server.** You record with a four-snap count-in and see the notes on a staff, shaded by confidence. Tapping a note shows alternatives. You can play it back, export MIDI, see the key on a circle of fifths, and keep, name or trash captures in Files. Sign-in works when a `GoogleService-Info.plist` is present.
+- **The app works end to end against a laptop server.** You record with a four-snap count-in and see the notes on a staff, shaded by confidence. Tapping a note shows alternatives. You can play it back, export MIDI, see the key on a circle of fifths, and keep, name or trash captures in Files. No account is needed (2026-12-11): signing in only adds a backup to the server, and moves the captures already on the phone into the account.
 - **Transcriber:** 50.4% note accuracy over the 30 fragments (47.4% on the held-out half), and the key right on 18 of 29 (the bar is 25 of 30). See "Transcriber quality" below.
-- **The server is deployed (2026-12-11)** on Cloud Run (project `tusk-music`) at `https://tusk-api-mgk7ptee4a-uk.a.run.app`, with its database on Neon (Postgres 18). CI deploys every push to `main`. The app points at it. Not yet done: a phone build signed in to the new Firebase project, because it needs the new bundle ID and its `GoogleService-Info.plist`.
+- **The server is deployed (2026-12-11)** on Cloud Run (project `tusk-music`) at `https://tusk-api-mgk7ptee4a-uk.a.run.app`, with its database on Neon (Postgres 18). CI deploys every push to `main`. The app points at it, with its own bundle ID and Firebase app. Not yet done: trying it on a real phone.
 
 ## 1. Stand up the backend
 
@@ -25,6 +25,7 @@ Needs your accounts: Google Cloud/Firebase, Neon and GitHub. Follow the README's
 - [x] `APIConfig.deployed` set to the service URL
 - [ ] A signed-in phone build records, and its captures reach the server
 - [ ] Budget alert on the billing account
+- [x] Artifact Registry keeps only the five newest server images (set by `setup-gcp.sh`; each is about 0.6 GB)
 
 ## 2. The app's identity
 
@@ -33,9 +34,10 @@ In the Xcode project's build settings: a change to `ios/Elephant.xcodeproj`, so 
 - [ ] Apple Developer Program membership ($99 a year), and the team chosen under *Signing & Capabilities*
 - [x] `PRODUCT_BUNDLE_IDENTIFIER`: `com.nikolaisie.tuskmusic`, and `com.nikolaisie.tuskmusic.tests` for the tests. Registered as an iOS app in Firebase project `tusk-music`; its `GoogleService-Info.plist` goes in `ios/Elephant/` (gitignored).
 - [x] `GOOGLE_URL_SCHEME` set to the new Firebase app's `REVERSED_CLIENT_ID`
-- [ ] `MARKETING_VERSION` 1.0.0 (it's 0.1.0). `CURRENT_PROJECT_VERSION` goes up with every upload.
-- [ ] `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. The app uses only HTTPS, and this stops the encryption question on every upload.
-- [ ] An App Store Connect record. The display name is already `Tusk`, but the store name must be unique, so check whether you need something like "Tusk: Hum to Notes".
+- [x] `MARKETING_VERSION` 1.0.0. `CURRENT_PROJECT_VERSION` goes up with every upload.
+- [x] `ITSAppUsesNonExemptEncryption = NO` in `Elephant-Info.plist`. The app uses only HTTPS, and this stops the encryption question on every upload.
+- [x] The app's own privacy manifest, `ios/Elephant/PrivacyInfo.xcprivacy`: no tracking, no required-reason APIs, and the data types below. Keep it in step with the App Privacy answers.
+- [ ] An App Store Connect record. The display name is already `Tusk`, but the store name must be unique, so check whether you need something like "Tusk: Hum to Notes". Text to paste in is drafted in `docs/app-store-listing.md`.
 
 Leave the `Elephant` names in the code (project, target, folders, `ELEPHANT_` variables). Users never see them, and renaming them in the project file is risky.
 
@@ -82,7 +84,8 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 - [ ] **The contact address** both pages give: `gh variable set CONTACT_EMAIL --body <address>`, then a deploy. Until then they point to the App Store listing.
   - The cheapest place for both pages is the server itself: two Jinja templates like `analytics.html`, on routes with `include_in_schema=False` so the API contract doesn't change.
   - GitHub Pages works too.
-- [ ] **App Privacy answers in App Store Connect.** All of this is linked to the user, and none of it is used for tracking.
+- [x] **No account needed (Guideline 5.1.1).** Everything works without signing in, because nothing the app does needs the server. Signing in only adds the backup. Without an account nothing is sent, analytics included.
+- [ ] **App Privacy answers in App Store Connect.** All of this is collected only from people who sign in, is linked to the user, and none of it is used for tracking.
   - **Contact Info › Email Address** (the account): App Functionality
   - **Identifiers › User ID** (the Firebase user ID): App Functionality
   - **User Content › Audio Data** (recordings) and **Other User Content** (notes, names, corrected keys): App Functionality
@@ -99,8 +102,8 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 
 ### For the reviewer
 
-- [ ] A demo email-and-password account with a couple of captures already in it, entered under *App Review Information*.
-- [ ] Review notes that say how capture works: "Snap your fingers four times at the tempo you'll hum, then hum one phrase." The app says this too, but a reviewer who hums without snapping gets no tempo.
+- [ ] A demo email-and-password account with a couple of captures already in it, entered under *App Review Information*. The app works without it, but it lets the reviewer see backup without making an account.
+- [ ] Review notes that say how capture works: "Snap your fingers four times at the tempo you'll hum, then hum one phrase." The app says this too, but a reviewer who hums without snapping gets no tempo. Drafted in `docs/app-store-listing.md`.
 
 ## 4. Before submitting
 
@@ -115,7 +118,6 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 
 - **A per-user upload limit.** A public app can be made to transcribe and store a lot. `--max-instances 3` caps the compute bill but not database growth.
 - **A copy of the database outside Neon.** The free plan's restore window is short. A scheduled GitHub Actions job could `pg_dump` to Cloud Storage. The dump holds people's voices, so keep it private.
-- **An Artifact Registry cleanup policy** that keeps the last five images. The image is about 2 GB uncompressed.
 - **Watch Neon's 0.5 GB.** Then move `audio` to Cloud Storage or pay for Neon.
 - **Use `--min-instances 1`** if cold starts hurt, at a few dollars a month.
 

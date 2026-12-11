@@ -42,8 +42,9 @@ struct AnalyticsEvent: Encodable, Equatable {
 
 enum Analytics {
     /// Fire and forget. Analytics never blocks the app, so a failed event, or one sent with no
-    /// network, is dropped.
+    /// network, is dropped. Nothing is sent for someone using the app without an account.
     static func record(_ event: AnalyticsEvent) {
+        guard Login.mayUseServer else { return }
         Task { try? await APIClient().record(event) }
     }
 }

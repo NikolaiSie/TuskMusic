@@ -5,9 +5,10 @@ import GoogleSignIn
 import Observation
 import UIKit
 
-/// Who is signed in. Firebase holds the password; our server only
-/// ever sees the ID token. Without a GoogleService-Info.plist there is no login at all, so a
-/// clone of the repo still builds and runs against a laptop server.
+/// Who is signed in, if anyone: the app works without an account, and signing in adds a backup
+/// to the server. Firebase holds the password; our server only ever sees the ID token. Without a
+/// GoogleService-Info.plist there is no login at all, so a clone of the repo still builds and runs
+/// against a laptop server, which then backs everything up with no account.
 @MainActor @Observable
 final class Login {
     private(set) var isSignedIn = false
@@ -17,8 +18,17 @@ final class Login {
 
     static let isConfigured = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil
 
-    /// Whether to show the sign-in screen instead of the app.
-    var needsSignIn: Bool { Self.isConfigured && !isSignedIn }
+    /// Whether captures go to the server: only for someone signed in, or with no login at all.
+    var backsUp: Bool { Self.mayUseServer(isConfigured: Self.isConfigured, isSignedIn: isSignedIn) }
+
+    nonisolated static func mayUseServer(isConfigured: Bool, isSignedIn: Bool) -> Bool {
+        !isConfigured || isSignedIn
+    }
+
+    /// The same, from anywhere: nothing is sent to the server for someone not signed in.
+    nonisolated static var mayUseServer: Bool {
+        mayUseServer(isConfigured: FirebaseApp.app() != nil, isSignedIn: Auth.auth().currentUser != nil)
+    }
 
     init() {
         guard Self.isConfigured else { return }
