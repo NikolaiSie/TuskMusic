@@ -184,3 +184,12 @@ def test_someone_else_cannot_correct_your_key(client: TestClient) -> None:
         f"/api/captures/{capture['id']}", json={"key": "C major"}, headers={"X-Owner-Id": "jacob"}
     )
     assert response.status_code == 404
+
+
+def test_a_scale_names_its_pitch_classes() -> None:
+    from app.transcribe.key import scale
+
+    assert scale("C major") == {0, 2, 4, 5, 7, 9, 11}
+    assert scale("A minor") == {9, 11, 0, 2, 4, 5, 7}
+    assert scale("F♯ minor") == {6, 8, 9, 11, 1, 2, 4}
+    assert scale("B♭ major") == {10, 0, 2, 3, 5, 7, 9}

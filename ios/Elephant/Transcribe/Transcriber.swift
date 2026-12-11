@@ -8,6 +8,9 @@ enum Transcriber {
     static let grid = 0.25 // beats: onsets are judged against the nearest sixteenth
     static let lean = 0.25 // semitones off center: past this, the neighbor is a real candidate
     static let maxAlternatives = 2
+    /// Semitones: a note outside the key, sung at least this far toward a neighbor in the key, is
+    /// taken to be that neighbor. Chosen on the odd-numbered eval fragments only.
+    static let keyLean = 0.1
 
     struct Transcription: Equatable {
         let tempoBpm: Double?
@@ -30,13 +33,34 @@ enum Transcriber {
         let start = track.humStart ?? 0
         let heard = Snaps.find(in: samples, before: start)
         let fitted = Snaps.fitGrid(heard)
-        let notes = track.notes(after: start).map { score($0, grid: fitted) }
+        var raw = track.notes(after: start)
+        // The key is read from the notes as heard, then the notes are read again in that key. The
+        // key reported is the one they were read in.
+        let key = KeyDetection.detect(raw.map { score($0, grid: fitted) })
+        if let key {
+            let inKey = KeyDetection.scale(key)
+            raw = raw.map { towardKey($0, inKey: inKey) }
+        }
         return Transcription(
             tempoBpm: fitted.map { (($0.bpm) * 10).rounded(.toNearestOrEven) / 10 },
             beatOnsets: fitted == nil ? [] : heard,
-            notes: notes,
-            key: KeyDetection.detect(notes)
+            notes: raw.map { score($0, grid: fitted) },
+            key: key
         )
+    }
+
+    /// A hummed note that rounds to a semitone outside the key, but was sung leaning toward its
+    /// neighbor in the key, is most often that neighbor sung flat or sharp. The semitone heard
+    /// becomes the first alternative.
+    static func towardKey(_ note: PitchTrack.RawNote, inKey: Set<Int>) -> PitchTrack.RawNote {
+        guard !inKey.contains(((note.midi % 12) + 12) % 12) else { return note }
+        let neighbor = note.midi + (note.pitch > Double(note.midi) ? 1 : -1)
+        guard inKey.contains(((neighbor % 12) + 12) % 12), abs(note.pitch - Double(note.midi)) >= keyLean else {
+            return note
+        }
+        let others = note.runnersUp.filter { $0 != note.midi && $0 != neighbor }
+        return PitchTrack.RawNote(start: note.start, end: note.end, midi: neighbor, pitch: note.pitch,
+                                  voicing: note.voicing, wobble: note.wobble, runnersUp: [note.midi] + others)
     }
 
     static func score(_ note: PitchTrack.RawNote, grid fitted: Snaps.Grid?) -> Note {

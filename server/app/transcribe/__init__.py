@@ -6,7 +6,7 @@ a beat through it, `pitch` tracks the hum and cuts it into notes. This file turn
 seconds into beats and scores how sure each note is.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from app.transcribe import audio as audio_
@@ -16,6 +16,9 @@ from app.transcribe import pitch, snaps
 GRID = 0.25  # beats: onsets are judged against the nearest sixteenth
 LEAN = 0.25  # semitones off center: past this, the neighbor on that side is a real candidate
 MAX_ALTERNATIVES = 2
+# Semitones: a note outside the key, sung at least this far toward a neighbor in the key, is
+# taken to be that neighbor. Chosen on the odd-numbered eval fragments only (eval/score.py).
+KEY_LEAN = 0.1
 
 
 @dataclass(frozen=True)
@@ -51,13 +54,31 @@ def transcribe(audio: Path) -> Transcription:
     heard = snaps.find_snaps(samples, before=start if start is not None else 0.0)
     grid = snaps.fit_grid(heard)
     raw = pitch.notes(track, after=start if start is not None else 0.0)
-    notes = [_score(n, grid) for n in raw]
+    # The key is read from the notes as heard, then the notes are read again in that key. The
+    # key reported is the one they were read in.
+    key = key_.detect([_score(n, grid) for n in raw])
+    if key is not None:
+        raw = [_toward_key(n, key_.scale(key)) for n in raw]
     return Transcription(
         tempo_bpm=round(grid.bpm, 1) if grid else None,
         beat_onsets=heard if grid else [],
-        notes=notes,
-        key=key_.detect(notes),
+        notes=[_score(n, grid) for n in raw],
+        key=key,
     )
+
+
+def _toward_key(note: pitch.RawNote, in_key: frozenset[int]) -> pitch.RawNote:
+    """A hummed note that rounds to a semitone outside the key, but was sung leaning toward
+    its neighbor in the key, is most often that neighbor sung flat or sharp: the eval's
+    semitone misses are mostly these. The semitone heard becomes the first alternative."""
+    if note.midi % 12 in in_key:
+        return note
+    step = 1 if note.pitch > note.midi else -1
+    neighbor = note.midi + step
+    if neighbor % 12 not in in_key or abs(note.pitch - note.midi) < KEY_LEAN:
+        return note
+    others = [m for m in note.runners_up if m not in (note.midi, neighbor)]
+    return replace(note, midi=neighbor, runners_up=[note.midi, *others])
 
 
 def _score(note: pitch.RawNote, grid: snaps.Grid | None) -> TranscribedNote:

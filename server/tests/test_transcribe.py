@@ -10,7 +10,7 @@ import av
 import numpy as np
 import pytest
 
-from app.transcribe import Transcription, _alternatives, transcribe
+from app.transcribe import Transcription, _alternatives, _toward_key, transcribe
 from app.transcribe.audio import SAMPLE_RATE, load
 from app.transcribe.pitch import RawNote, _fold_passing, _runners_up, _split_at_new_pitches
 from app.transcribe.snaps import fit_grid
@@ -292,3 +292,43 @@ def test_a_missed_snap_leaves_a_hole_not_a_bend() -> None:
 )
 def test_snaps_that_are_not_a_beat_give_no_grid(snaps: list[float]) -> None:
     assert fit_grid(snaps) is None
+
+
+C_MAJOR = frozenset({0, 2, 4, 5, 7, 9, 11})
+
+
+def _heard(midi: int, sung: float, runners_up: list[int] | None = None) -> RawNote:
+    return RawNote(
+        start=0.0,
+        end=1.0,
+        midi=midi,
+        pitch=sung,
+        voicing=0.9,
+        wobble=0.1,
+        runners_up=runners_up or [],
+    )
+
+
+def test_an_out_of_key_note_leaning_into_the_key_is_the_key_note() -> None:
+    # Heard as C sharp (61), sung a third of a semitone flat of it: in C major, that's a sharp D.
+    moved = _toward_key(_heard(61, 60.7), C_MAJOR)
+    assert moved.midi == 60
+    assert moved.runners_up == [61]  # what was heard stays on offer
+
+
+def test_a_note_in_the_key_stays() -> None:
+    assert _toward_key(_heard(62, 62.4), C_MAJOR).midi == 62
+
+
+def test_an_out_of_key_note_sung_dead_on_stays() -> None:
+    # A chromatic note sung on pitch is meant.
+    assert _toward_key(_heard(61, 61.05), C_MAJOR).midi == 61
+
+
+def test_an_out_of_key_note_goes_to_the_side_it_leans() -> None:
+    # In a major or natural minor key, both neighbors of a note outside it are inside it.
+    assert _toward_key(_heard(66, 65.8), C_MAJOR).midi == 65
+    assert _toward_key(_heard(66, 66.2), C_MAJOR).midi == 67
+    in_d_major = frozenset({2, 4, 6, 7, 9, 11, 1})
+    assert _toward_key(_heard(63, 63.3), in_d_major).midi == 64
+    assert _toward_key(_heard(5, 4.8), in_d_major).midi == 4

@@ -8,16 +8,14 @@ struct Backup {
     let store: CaptureStore
     var client = APIClient()
 
-    /// Only one backup at a time, so two triggers close together don't send the same thing twice.
-    private static var isRunning = false
-
     /// Upload new captures, send changes, then fetch what the server has. Returns whether it got
     /// all the way through.
     @discardableResult
     func run() async -> Bool {
-        guard !Self.isRunning else { return false }
-        Self.isRunning = true
-        defer { Self.isRunning = false }
+        // One backup of a store at a time, so two triggers close together don't send twice.
+        guard !store.isBackingUp else { return false }
+        store.isBackingUp = true
+        defer { store.isBackingUp = false }
         do {
             try await sendNew()
             try await sendChanges()

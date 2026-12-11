@@ -18,6 +18,8 @@ final class CaptureStore {
     private(set) var changed: Set<Capture.ID> = []
     /// Goes up with every change, so the app can back up after one.
     private(set) var revision = 0
+    /// Whether a `Backup` of this store is under way.
+    @ObservationIgnored var isBackingUp = false
 
     let folder: URL
 

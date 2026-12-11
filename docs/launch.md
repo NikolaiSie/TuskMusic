@@ -6,7 +6,7 @@ The plan for getting Tusk to the public App Store, and where it stands. Tick ite
 
 - **The app works offline (2026-12-10).** Takes are transcribed on the phone by a Swift port of the server's transcriber, which scores the same on every fragment. Captures live on the phone and are backed up to the server when it is reachable (`docs/decisions.md`). Not yet tried on a real phone: how long a 30-second take takes to read on older iPhones.
 - **The app works end to end against a laptop server.** You record with a four-snap count-in and see the notes on a staff, shaded by confidence. Tapping a note shows alternatives. You can play it back, export MIDI, see the key on a circle of fifths, and keep, name or trash captures in Files. Sign-in works when a `GoogleService-Info.plist` is present.
-- **Transcriber:** 46.2% note accuracy over the 30 fragments, and the key right on 18 of 29 (the bar is 25 of 30). See "Transcriber quality" below.
+- **Transcriber:** 50.4% note accuracy over the 30 fragments (47.4% on the held-out half), and the key right on 18 of 29 (the bar is 25 of 30). See "Transcriber quality" below.
 - **The server is deployed (2026-12-11)** on Cloud Run (project `tusk-music`) at `https://tusk-api-mgk7ptee4a-uk.a.run.app`, with its database on Neon (Postgres 18). CI deploys every push to `main`. The app points at it. Not yet done: a phone build signed in to the new Firebase project, because it needs the new bundle ID and its `GoogleService-Info.plist`.
 
 ## 1. Stand up the backend
@@ -123,13 +123,21 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 
 This is the product's core, and it decides whether people keep the app. `make eval` scores notes and `eval/score_key.py` scores keys. The phone has its own copy of the transcriber, scored by `make ios-eval`: every change is made in both, and both scores must move together. Never tune the transcriber on a fragment and then report its score on that same fragment as progress (`eval/fragments/README.md`).
 
-What is known to be wrong, largest first:
+**Tuning and held-out halves.** Tune only on the odd-numbered fragments (`eval/score.py --split tune`) and judge the change on the even-numbered ones (`--split held`), which stay out of tuning.
 
-1. **A repeated note hummed without a break is heard as one.** Ode to Joy comes back as 11 notes for 15, and Jingle Bells as 13 for 26. On "mm" the level barely dips between two notes on one pitch. Splitting a long note where the snaps say a beat falls, and the level or pitch hints at a new start, is the likely fix.
-2. **The truth mixes the singer's timing with the transcriber's hearing.** It's written on the beat, and the one singer drifts off their own snaps; Jingle Bells ends a full beat behind. A second set of onsets placed as sung would separate the two.
-3. **A wide vibrato can split a long note.** Amazing Grace comes back as 14 notes for 9. Judge pitch over a whole vibrato cycle, not 70 ms.
-4. **Uneven count-ins lose whole takes.** Greensleeves has no tempo at all.
-5. **The key is wrong where notes are missing.** It improves as the notes do.
-6. **All 30 fragments are one singer, recorded in Voice Memos and checked by one listener.** More singers, takes recorded in the app, and a second listener would make the score mean more.
+| Change (date) | Tune half | Held-out half | All 30 |
+| --- | --- | --- | --- |
+| Before (2026-12-08) | 47.9% | 44.5% | 46.2% |
+| Out-of-key notes go to the in-key neighbor they lean toward (2026-12-11) | 53.3% | 47.4% | 50.4% |
+
+What is known to be wrong, largest first. This is a breakdown of the misses on the tuning half (2026-12-11), not a guess:
+
+1. **A semitone off, at the right moment** (about 50 of 134 misses before the key fix). Three in four lean toward the right note, which is what the key fix uses. The rest sit in the key but are wrong, or come from a wrong key.
+2. **The right pitch, 0.25 to 1 beat off** (about 35). Mostly the singer drifting from their own snaps, which the truth doesn't follow: it is written on the beat. Fitting a tempo drift per fragment barely helps. A second set of onsets placed as sung would separate the singer's timing from the transcriber's hearing.
+3. **Two or more semitones off, or an octave** (about 30).
+4. **A repeated note hummed without a break is heard as one.** Rarer than it looked: on "mm" the level doesn't dip at the seam any more than in the middle of a held note (median under 1 dB either way), so the level can't find it. It needs another cue, such as the spectrum changing as a consonant restarts.
+5. **Uneven count-ins lose whole takes.** Greensleeves has no tempo at all.
+6. **The key is wrong where notes are missing.** It improves as the notes do.
+7. **All 30 fragments are one singer, recorded in Voice Memos and checked by one listener.** More singers, takes recorded in the app, and a second listener would make the score mean more. The held-out half is getting familiar too: record ten new fragments before the next big round of tuning.
 
 The course repo's `docs/capture-on-real-hums.md` has the full measurements, per fragment.

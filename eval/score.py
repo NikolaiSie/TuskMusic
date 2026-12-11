@@ -16,6 +16,10 @@ database: `ELEPHANT_DATABASE_URL=<the Neon URL> make eval`.
 `--predictions DIR` scores notes written down elsewhere instead of running the Python: one
 `<fragment>.json` per fragment, `{"notes": [{"midi": 64, "onsetBeat": 0.0}, ...], "key": ...}`.
 `make ios-eval` uses it to score the phone's transcriber (ios/Elephant/Transcribe/).
+
+`--split tune` scores only the odd-numbered fragments, the ones a change to the transcriber
+may be tuned on; `--split held` scores only the even-numbered ones, which are kept out of
+tuning so their score measures progress (eval/fragments/README.md).
 """
 
 import argparse
@@ -30,6 +34,14 @@ sys.path.insert(0, str(ROOT.parent / "server"))
 from app.transcribe import transcribe  # noqa: E402
 
 TOLERANCE_BEATS = 0.25
+
+
+def in_split(stem: str, split: str | None) -> bool:
+    """Odd-numbered fragments are for tuning, even-numbered ones are held out."""
+    if split is None:
+        return True
+    odd = int(stem[:3]) % 2 == 1
+    return odd if split == "tune" else not odd
 
 
 def heard(audio: Path, predictions: Path | None) -> list[tuple[int, float]]:
@@ -80,11 +92,16 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", action="store_true", help="store the run for /analytics")
     parser.add_argument("--predictions", type=Path, help="score the notes in DIR/<fragment>.json")
+    parser.add_argument("--split", choices=["tune", "held"], help="odd (tune) or even (held) only")
     args = parser.parse_args()
-    if args.record and args.predictions:
-        parser.error("--record stores the Python transcriber's score only")
+    if args.record and (args.predictions or args.split):
+        parser.error("--record stores the Python transcriber's score on every fragment only")
 
-    pairs = sorted((p.with_suffix(".m4a"), p) for p in (ROOT / "fragments").glob("*.json"))
+    pairs = sorted(
+        (p.with_suffix(".m4a"), p)
+        for p in (ROOT / "fragments").glob("*.json")
+        if in_split(p.stem, args.split)
+    )
     hits = total = 0
     for audio, truth_file in pairs:
         h, t = score_one(audio, json.loads(truth_file.read_text())["notes"], args.predictions)
@@ -92,7 +109,7 @@ def main() -> int:
         hits, total = hits + h, total + t
     accuracy = hits / total if total else 0.0
     print(f"\n{len(pairs)} fragments, note accuracy {accuracy:.1%}")
-    if args.predictions is None:
+    if args.predictions is None and args.split is None:
         (ROOT / "metrics.txt").write_text(f"note_accuracy {accuracy:.4f}\nfragments {len(pairs)}\n")
 
     if args.record:
