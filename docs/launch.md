@@ -7,8 +7,7 @@ The plan for getting Tusk to the public App Store, and where it stands. Tick ite
 - **The app works offline (2026-12-10).** Takes are transcribed on the phone by a Swift port of the server's transcriber, which scores the same on every fragment. Captures live on the phone and are backed up to the server when it is reachable (`docs/decisions.md`). Not yet tried on a real phone: how long a 30-second take takes to read on older iPhones.
 - **The app works end to end against a laptop server.** You record with a four-snap count-in and see the notes on a staff, shaded by confidence. Tapping a note shows alternatives. You can play it back, export MIDI, see the key on a circle of fifths, and keep, name or trash captures in Files. Sign-in works when a `GoogleService-Info.plist` is present.
 - **Transcriber:** 46.2% note accuracy over the 30 fragments, and the key right on 18 of 29 (the bar is 25 of 30). See "Transcriber quality" below.
-- **Infrastructure is written but not yet run for real.** The Cloud Run + Neon setup is checked locally: `make check`, the suite on Postgres 17 (CI now runs 18, to match the Neon project), two migrations at once, the image serving on `$PORT` and transcribing an upload, and `make ios-test`. Nobody has yet run the GitHub workflow, `scripts/setup-gcp.sh`, the deploy permissions or a real Neon connection.
-- **Nothing is deployed.** `APIConfig.deployed` in the app is a placeholder (`https://tusk-api.invalid`).
+- **The server is deployed (2026-12-11)** on Cloud Run (project `tusk-music`) at `https://tusk-api-mgk7ptee4a-uk.a.run.app`, with its database on Neon (Postgres 18). CI deploys every push to `main`. The app points at it. Not yet done: a phone build signed in to the new Firebase project, because it needs the new bundle ID and its `GoogleService-Info.plist`.
 
 ## 1. Stand up the backend
 
@@ -20,10 +19,11 @@ Needs your accounts: Google Cloud/Firebase, Neon and GitHub. Follow the README's
 
 - [x] Firebase project, billing linked, Email/Password and Google sign-in turned on
 - [x] Neon project (Postgres 18, AWS `us-east-1`): `tusk-music-database`
-- [ ] `scripts/setup-gcp.sh` run, and the three GitHub variables set
-- [ ] First deploy from `main` succeeds
-- [ ] `curl <url>/health` returns `{"status":"ok"}`, and `curl <url>/api/captures` returns 401
-- [ ] `APIConfig.deployed` set to the service URL. A signed-in phone build records and gets notes back.
+- [x] `scripts/setup-gcp.sh` run, and the three GitHub variables set
+- [x] First deploy from `main` succeeds
+- [x] `curl <url>/health` returns `{"status":"ok"}`, and `curl <url>/api/captures` returns 401
+- [x] `APIConfig.deployed` set to the service URL
+- [ ] A signed-in phone build records, and its captures reach the server
 - [ ] Budget alert on the billing account
 
 ## 2. The app's identity
