@@ -26,6 +26,14 @@ The app works with no network. `transcribe(audio) -> Transcription` exists twice
 - **Conflicts:** a change made on this phone and not yet sent wins. Otherwise the server's status, name and key win, so a change made on another phone arrives.
 - **A capture brought back from the server** has its notes but not its recording on the new phone. Nothing in the app needs the recording.
 
+## No account needed; signing in adds the backup (2026-12-11)
+
+The app opens straight to its tabs and works fully without an account: transcribing, storing, playback and export all happen on the phone. Signing in (Files → Account) turns on the backup to the server. Before this the sign-in screen came first, which App Review rejects for an app whose features don't need an account (Guideline 5.1.1), and which made the first launch need a network.
+
+- **Captures made without an account move into the first account that signs in on the phone** (`CaptureStore.adopt`), and are backed up from there. Signing out shows the account-less captures again (none, after that move); the account's own stay on the phone in their folder until someone signs back in.
+- **Nothing is sent for someone not signed in**, analytics included (`Login.mayUseServer`). So the App Privacy answers and the privacy policy say data is collected only once you sign in.
+- **With no `GoogleService-Info.plist`** (a clone running against a laptop server) there is no login at all, and everything is backed up with no account, as before.
+
 ## Sign-in with Firebase Auth; the server checks the token itself
 
 The app signs in with Firebase (Google, or email and password) and sends the ID token as `Authorization: Bearer`. `server/app/auth.py` checks its signature against Google's public keys, its audience and issuer (the Firebase project), and its expiry, then uses the Firebase user ID as the owner of everything that person makes. The server stores no passwords and doesn't use the Firebase Admin SDK.

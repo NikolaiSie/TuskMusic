@@ -5,7 +5,7 @@
 #   PROJECT=<firebase-project-id> sh scripts/setup-gcp.sh
 #
 # It makes:
-# - tusk, an Artifact Registry repository for the server's images
+# - tusk, an Artifact Registry repository for the server's images, keeping the newest five
 # - tusk-api, the identity the server runs as: it can read its two secrets and nothing else
 # - two secrets, the Neon connection string and the /analytics password (it asks for both)
 # - keyless sign-in for GitHub Actions on pushes to main, as tusk-deployer, which can push
@@ -53,6 +53,17 @@ g services enable run.googleapis.com artifactregistry.googleapis.com \
 echo "Image repository..."
 g artifacts repositories create tusk --repository-format=docker --location="$REGION" \
     --description="Tusk server images"
+# Each image is about 0.6 GB: keep the five newest (the live one and a few to roll back to).
+policy=$(mktemp)
+cat > "$policy" <<'POLICY'
+[
+  {"name": "keep-last-5", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 5}},
+  {"name": "delete-the-rest", "action": {"type": "Delete"}, "condition": {"tagState": "any"}}
+]
+POLICY
+g artifacts repositories set-cleanup-policies tusk --location="$REGION" --policy="$policy" \
+    --no-dry-run > /dev/null
+rm -f "$policy"
 
 echo "Service accounts..."
 g iam service-accounts create tusk-api --display-name="Tusk server (Cloud Run)"

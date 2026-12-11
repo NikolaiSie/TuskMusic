@@ -40,7 +40,10 @@ final class CaptureStore {
         }
     }
 
-    /// The folder for one account's captures, or for using the app with no login at all.
+    /// Whose captures they are when no one is signed in.
+    static let noAccount = "local"
+
+    /// The folder for one account's captures, or for using the app with no account.
     static func folder(for owner: String) -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let safe = owner.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
@@ -109,6 +112,22 @@ final class CaptureStore {
         changed = []
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// Take in the captures made without an account, now that someone has signed in: they become
+    /// this account's and wait for its backup, and the other store is emptied.
+    func adopt(_ other: CaptureStore) {
+        guard other.folder.standardizedFileURL != folder.standardizedFileURL, !other.captures.isEmpty else { return }
+        for capture in other.captures where self.capture(id: capture.id) == nil {
+            if let audio = other.audio(for: capture.id) {
+                try? FileManager.default.moveItem(at: audio, to: folder.appending(path: "\(capture.id).m4a"))
+            }
+            captures.append(capture)
+            unsent.insert(capture.id)
+        }
+        captures.sort { $0.createdAt > $1.createdAt }
+        save()
+        other.deleteEverything()
     }
 
     // MARK: Backup's side

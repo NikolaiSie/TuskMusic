@@ -127,4 +127,39 @@ struct CaptureStoreTests {
         store.merge([stale])
         #expect(store.capture(id: capture.id)?.status == .trashed)
     }
+
+    @Test func signingInKeepsWhatWasMadeWithoutAnAccount() async throws {
+        let withoutAccount = CaptureStore(folder: Self.folder())
+        let older = try await Self.add(to: withoutAccount, at: Date(timeIntervalSince1970: 1_000))
+        withoutAccount.rename(older.id, to: "Verse")
+        let account = CaptureStore(folder: Self.folder())
+        let newer = try await Self.add(to: account, at: Date(timeIntervalSince1970: 2_000))
+        let revision = account.revision
+
+        account.adopt(withoutAccount)
+
+        #expect(account.captures.map(\.id) == [newer.id, older.id])
+        #expect(account.capture(id: older.id)?.name == "Verse")
+        #expect(account.unsent == [newer.id, older.id]) // waiting for this account's backup
+        #expect(account.audio(for: older.id) != nil) // the recording moved with it
+        #expect(account.revision > revision) // which sets off that backup
+        #expect(withoutAccount.captures.isEmpty)
+        #expect(CaptureStore(folder: account.folder).capture(id: older.id) != nil) // saved
+    }
+
+    @Test func adoptingNothingChangesNothing() async throws {
+        let account = CaptureStore(folder: Self.folder())
+        _ = try await Self.add(to: account)
+        let revision = account.revision
+        account.adopt(CaptureStore(folder: Self.folder()))
+        account.adopt(account)
+        #expect(account.captures.count == 1)
+        #expect(account.revision == revision)
+    }
+
+    @Test func onlySomeoneSignedInIsBackedUp() {
+        #expect(!Login.mayUseServer(isConfigured: true, isSignedIn: false))
+        #expect(Login.mayUseServer(isConfigured: true, isSignedIn: true))
+        #expect(Login.mayUseServer(isConfigured: false, isSignedIn: false)) // a laptop server, no login
+    }
 }

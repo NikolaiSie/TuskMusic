@@ -51,3 +51,10 @@ def test_the_pages_are_not_part_of_the_api(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     assert "/privacy" not in paths
     assert "/support" not in paths
+
+
+def test_the_policy_says_an_account_is_optional(client: TestClient) -> None:
+    # Without an account nothing leaves the phone, and the App Privacy answers depend on that.
+    page = client.get("/privacy").text
+    assert "An account is optional" in page
+    assert "sends nothing to us" in page
