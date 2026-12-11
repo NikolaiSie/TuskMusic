@@ -41,4 +41,9 @@ struct APIConfigTests {
         #expect(APIConfig.localServer(plist: empty) == nil)
         #expect(APIConfig.localServer(plist: Data("not a plist".utf8)) == nil)
     }
+
+    @Test func thePolicyPagesAreAlwaysOnTheDeployedServer() {
+        #expect(APIConfig.privacyPolicy.absoluteString == APIConfig.deployed.absoluteString + "/privacy")
+        #expect(APIConfig.support.absoluteString == APIConfig.deployed.absoluteString + "/support")
+    }
 }

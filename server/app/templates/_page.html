@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · Tusk</title>
+<style>
+  :root { --bg:#f7f7f5; --fg:#18201c; --muted:#5f6b65; --line:#d9ded9; --link:#1f6f5a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121816; --fg:#e8ede9; --muted:#a3b2aa; --line:#2a3733; --link:#6fc7a9; }
+  }
+  body { margin:0; padding:32px 16px 64px; background:var(--bg); color:var(--fg);
+         font:17px/1.55 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  main { max-width:680px; margin:0 auto; }
+  h1 { font-size:32px; margin:0 0 4px; } h2 { font-size:20px; margin:32px 0 8px; }
+  p, li { margin:0 0 10px; } ul { padding-left:22px; }
+  a { color:var(--link); }
+  .muted { color:var(--muted); font-size:15px; }
+  nav { margin-top:40px; padding-top:16px; border-top:1px solid var(--line); font-size:15px; }
+</style>
+</head>
+<body>
+<main>
+{% block body %}{% endblock %}
+<nav><a href="/privacy">Privacy policy</a> · <a href="/support">Support</a></nav>
+</main>
+</body>
+</html>

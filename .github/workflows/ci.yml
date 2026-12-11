@@ -94,6 +94,7 @@ jobs:
       # - Transcribing is CPU-bound, so one instance takes a few uploads at a time, and at
       #   most three instances run: the ceiling on the bill.
       # - Firebase is in the same Google Cloud project, so its ID is the project's.
+      # - The contact address on /privacy and /support is the CONTACT_EMAIL repository variable.
       - name: Deploy
         run: >
           gcloud run deploy tusk-api
@@ -108,6 +109,6 @@ jobs:
           --concurrency 4
           --max-instances 3
           --timeout 120
-          --set-env-vars "ELEPHANT_FIREBASE_PROJECT_ID=$PROJECT"
+          --set-env-vars "ELEPHANT_FIREBASE_PROJECT_ID=$PROJECT,ELEPHANT_CONTACT_EMAIL=${{ vars.CONTACT_EMAIL }}"
           --set-secrets "ELEPHANT_DATABASE_URL=tusk-database-url:latest,ELEPHANT_ANALYTICS_PASSWORD=tusk-analytics-password:latest"
           --quiet

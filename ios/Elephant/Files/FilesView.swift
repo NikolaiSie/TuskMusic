@@ -38,6 +38,8 @@ struct FilesView: View {
                 if Login.isConfigured, let login {
                     Menu("Account") {
                         Button("Sign Out") { try? login.signOut() }
+                        Link("Privacy Policy", destination: APIConfig.privacyPolicy)
+                        Link("Support", destination: APIConfig.support)
                         Button("Delete Account…", role: .destructive) { isConfirmingDeletion = true }
                     }
                     .disabled(isDeleting)

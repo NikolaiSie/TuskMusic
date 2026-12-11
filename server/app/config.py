@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     # The password for /analytics and its JSON. Required once deployed (with a Firebase project
     # set, the page refuses everyone without one); unset on a laptop, the page is open.
     analytics_password: str | None = None
+    # The address the privacy policy and support pages give for questions and requests. Set when
+    # deployed, from the CONTACT_EMAIL repository variable (.github/workflows/ci.yml); App
+    # Review expects one. Unset, the pages say there is none yet.
+    contact_email: str | None = None
     # The eval fragments, listed on /analytics. The deployed image has none, so there the list
     # is empty; run `make eval` against the deployed database to record a score.
     eval_dir: Path = SERVER_DIR.parent / "eval"

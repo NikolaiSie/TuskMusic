@@ -41,6 +41,13 @@ struct SignInView: View {
                         Button("Forgot Password") { run(reset) }
                             .disabled(email.isEmpty || isWorking)
                     }
+                } footer: {
+                    HStack(spacing: 16) {
+                        Link("Privacy Policy", destination: APIConfig.privacyPolicy)
+                        Link("Support", destination: APIConfig.support)
+                    }
+                    .font(.footnote)
+                    .padding(.top, 8)
                 }
             }
             .navigationTitle(isCreating ? "Create Account" : "Sign In")

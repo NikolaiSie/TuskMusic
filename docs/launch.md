@@ -71,14 +71,15 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 
 ### Privacy policy, support page and privacy labels
 
-- [ ] **A privacy policy at a public URL,** linked from `SignInView` and the account menu, and entered in App Store Connect. It should cover:
+- [x] **A privacy policy at a public URL,** linked from `SignInView` and the account menu, and entered in App Store Connect. It is `<server>/privacy` (`server/app/templates/privacy.html`); bump `POLICY_UPDATED` in `routes/legal.py` when it changes. Still to do: enter the URL in App Store Connect. It covers:
   - what is collected (below)
   - that recordings are kept on the phone, and backed up to the server when online, where they are also used to improve the transcriber
   - who processes the data: Google Cloud and Firebase, and Neon
   - that there are no ads, no tracking and no selling
   - how long data is kept
   - that deleting the account deletes everything
-- [ ] **A support URL** (a page with a contact address is enough).
+- [x] **A support URL** (a page with a contact address is enough): `<server>/support`.
+- [ ] **The contact address** both pages give: `gh variable set CONTACT_EMAIL --body <address>`, then a deploy. Until then they point to the App Store listing.
   - The cheapest place for both pages is the server itself: two Jinja templates like `analytics.html`, on routes with `include_in_schema=False` so the API contract doesn't change.
   - GitHub Pages works too.
 - [ ] **App Privacy answers in App Store Connect.** All of this is linked to the user, and none of it is used for tracking.
