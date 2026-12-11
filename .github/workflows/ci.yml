@@ -1,4 +1,5 @@
-# Every pull request and every push to main runs the checks. A push to main that passes them
+# Every pull request and every push to dev or main runs the checks. Work lands on dev
+# directly; main changes by pull request from dev. A push to main that passes the checks
 # deploys the server to Cloud Run, once scripts/setup-gcp.sh has run and the repository
 # variables it prints are set.
 name: CI
@@ -6,7 +7,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
 
 # A newer push to the same pull request makes the older run's answer irrelevant. Deploys
 # from main are never cancelled halfway.

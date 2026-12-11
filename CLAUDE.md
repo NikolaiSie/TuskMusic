@@ -15,7 +15,8 @@ The project began as a Columbia course project, Team Elephant. That's why the co
 - **Match the code around you.** Python is type-hinted (mypy strict), ruff-formatted, 100 columns. Swift is SwiftLint clean.
 - **No secrets in any file.** Local config goes in `server/.env` (gitignored).
 - **Before calling work done,** run `make check`, plus `make ios-test` if `ios/` changed, and report failures with their output.
-- **A push to `main` deploys** the server to Cloud Run once CI passes (README, "Deploy it"). Work on a branch and merge when it's ready.
+- **Work on `dev`.** Commit to `dev` and push straight to `origin dev`; CI checks every push there. Pull requests are mainly for merging `dev` into `main`.
+- **A push to `main` deploys** the server to Cloud Run once CI passes (README, "Deploy it"), so `main` changes only by merging a pull request from `dev`.
 
 ## Commands
 
