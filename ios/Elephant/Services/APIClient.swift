@@ -68,6 +68,13 @@ struct APIClient {
         return try JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
     }
 
+    /// Delete everything the server holds for the signed-in person. Repeating it is harmless.
+    func deleteAccount() async throws {
+        var request = URLRequest(url: baseURL.appending(path: "api/me"))
+        request.httpMethod = "DELETE"
+        _ = try await send(request, expecting: 204)
+    }
+
     /// Report something a person did, for the analytics page.
     func record(_ event: AnalyticsEvent) async throws {
         var request = URLRequest(url: baseURL.appending(path: "api/events"))

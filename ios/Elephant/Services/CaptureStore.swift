@@ -100,6 +100,15 @@ final class CaptureStore {
         save()
     }
 
+    /// Forget every capture and recording on this phone, for a deleted account.
+    func deleteEverything() {
+        captures = []
+        unsent = []
+        changed = []
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
     // MARK: Backup's side
 
     /// The server has the recording now. If the person already moved, named or re-keyed it,

@@ -6,6 +6,9 @@ struct FilesView: View {
     @Environment(Login.self) private var login: Login?
     @Environment(CaptureStore.self) private var store
     @State private var status = Capture.Status.inbox
+    @State private var isConfirmingDeletion = false
+    @State private var isDeleting = false
+    @State private var deletionMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -33,10 +36,49 @@ struct FilesView: View {
             .navigationTitle("Files")
             .toolbar {
                 if Login.isConfigured, let login {
-                    Button("Sign Out") { try? login.signOut() }
+                    Menu("Account") {
+                        Button("Sign Out") { try? login.signOut() }
+                        Button("Delete Account…", role: .destructive) { isConfirmingDeletion = true }
+                    }
+                    .disabled(isDeleting)
                 }
             }
             .refreshable { await Backup(store: store).run() }
+            .confirmationDialog("Delete your account?", isPresented: $isConfirmingDeletion,
+                                titleVisibility: .visible) {
+                Button("Delete Account and Recordings", role: .destructive) {
+                    Task { await deleteAccount() }
+                }
+            } message: {
+                Text("This deletes your account and every recording and note, on this phone and on our server. "
+                     + "It can't be undone.")
+            }
+            .alert("Account", isPresented: isShowingDeletionMessage) {
+                Button("OK") { deletionMessage = nil }
+            } message: {
+                Text(deletionMessage ?? "")
+            }
+        }
+    }
+
+    private var isShowingDeletionMessage: Binding<Bool> {
+        Binding(get: { deletionMessage != nil }, set: { if !$0 { deletionMessage = nil } })
+    }
+
+    private func deleteAccount() async {
+        guard let login else { return }
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            let outcome = try await AccountDeletion.run(store: store, deleteUser: login.deleteUser,
+                                                        signOut: login.signOut)
+            if outcome == .signInAgain {
+                deletionMessage = "Your recordings are deleted. To finish deleting your account, sign in again "
+                    + "and choose Delete Account once more."
+            }
+        } catch {
+            deletionMessage = "Your account wasn't deleted: \(error.localizedDescription) "
+                + "Check your connection and try again."
         }
     }
 

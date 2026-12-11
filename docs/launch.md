@@ -47,12 +47,12 @@ Each item is a normal change, with tests: pytest for the server, Swift Testing f
 
 The app creates accounts, so it must let people delete them, in the app.
 
-- [ ] **Server: `DELETE /api/me`**, returning 204. It deletes every capture (and its notes) and every event belonging to the owner. That's an API change, so run `make openapi`.
+- [x] **Server: `DELETE /api/me`**, returning 204. It deletes every capture (and its notes) and every event belonging to the owner. That's an API change, so run `make openapi`.
   - SQLite doesn't enforce foreign keys here (no `PRAGMA foreign_keys`), so a bulk `delete(Capture)` would leave orphaned notes on a laptop. Delete notes explicitly, or delete captures through the session so the ORM cascade runs.
   - A test should show that another owner's data survives.
-- [ ] **App: "Delete Account"** next to "Sign Out" (`ios/Elephant/Files/FilesView.swift`), behind a confirmation that says recordings are deleted too.
+- [x] **App: "Delete Account"** next to "Sign Out" (`ios/Elephant/Files/FilesView.swift`), behind a confirmation that says recordings are deleted too.
   1. Call the server first, then `Auth.auth().currentUser?.delete()`. That order means a failure never leaves data behind with no account able to delete it.
-  2. On `AuthErrorCode.requiresRecentLogin`, ask the person to sign in again and retry.
+  2. On `AuthErrorCode.requiresRecentLogin`, ask the person to sign in again and retry. (Done by signing them out with a message; the server step is safe to repeat.) The phone's own copy is deleted after the server's.
   3. Then sign out.
   4. Add `APIClient` tests like the existing ones.
 
