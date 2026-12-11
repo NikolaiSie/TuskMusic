@@ -31,11 +31,11 @@ jobs:
 
   server-postgres:
     # SQLite on laptops, Postgres deployed: run the suite on both so a difference shows up
-    # here and not in production. Neon's default is Postgres 17.
+    # here and not in production. The Neon project runs Postgres 18.
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: tusk
           POSTGRES_USER: tusk

@@ -35,3 +35,5 @@ eval/metrics.txt
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+.neon
+.env.local

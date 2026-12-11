@@ -6,7 +6,7 @@ The plan for getting Tusk to the public App Store, and where it stands. Tick ite
 
 - **The app works end to end against a laptop server.** You record with a four-snap count-in and see the notes on a staff, shaded by confidence. Tapping a note shows alternatives. You can play it back, export MIDI, see the key on a circle of fifths, and keep, name or trash captures in Files. Sign-in works when a `GoogleService-Info.plist` is present.
 - **Transcriber:** 46.2% note accuracy over the 30 fragments, and the key right on 18 of 29 (the bar is 25 of 30). See "Transcriber quality" below.
-- **Infrastructure is written but not yet run for real.** The Cloud Run + Neon setup is checked locally: `make check`, the suite on Postgres 17, two migrations at once, the image serving on `$PORT` and transcribing an upload, and `make ios-test`. Nobody has yet run the GitHub workflow, `scripts/setup-gcp.sh`, the deploy permissions or a real Neon connection.
+- **Infrastructure is written but not yet run for real.** The Cloud Run + Neon setup is checked locally: `make check`, the suite on Postgres 17 (CI now runs 18, to match the Neon project), two migrations at once, the image serving on `$PORT` and transcribing an upload, and `make ios-test`. Nobody has yet run the GitHub workflow, `scripts/setup-gcp.sh`, the deploy permissions or a real Neon connection.
 - **Nothing is deployed.** `APIConfig.deployed` in the app is a placeholder (`https://tusk-api.invalid`).
 
 ## 1. Stand up the backend
@@ -17,8 +17,8 @@ Needs your accounts: Google Cloud/Firebase, Neon and GitHub. Follow the README's
 - **A permission error in the `deploy` job** names the missing permission. Grant it to `tusk-deployer` and add the grant to `setup-gcp.sh`, so the script stays the true record.
 - **Only `main` can deploy.** The sign-in is limited to pushes to `main` of `NikolaiSie/TuskMusic`. A renamed repo needs the provider's attribute condition updated.
 
-- [ ] Firebase project, billing linked, Email/Password and Google sign-in turned on
-- [ ] Neon project (Postgres 17, AWS `us-east-1`)
+- [x] Firebase project, billing linked, Email/Password and Google sign-in turned on
+- [x] Neon project (Postgres 18, AWS `us-east-1`): `tusk-music-database`
 - [ ] `scripts/setup-gcp.sh` run, and the three GitHub variables set
 - [ ] First deploy from `main` succeeds
 - [ ] `curl <url>/health` returns `{"status":"ok"}`, and `curl <url>/api/captures` returns 401

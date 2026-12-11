@@ -68,7 +68,7 @@ Check the current pricing pages before relying on these. When the database nears
 
 1. **Firebase.** Create a Firebase project; its Google Cloud project hosts everything else. Link a billing account, which moves it to the pay-as-you-go plan that Cloud Run needs. Under *Authentication*, turn on Email/Password and Google.
 2. **The app's identity.** Choose a bundle ID you own, such as `com.yourname.tusk`, and put it in the Xcode project's `PRODUCT_BUNDLE_IDENTIFIER` (the app and the tests). Add an iOS app with that bundle ID in Firebase, download its `GoogleService-Info.plist` into `ios/Elephant/` (gitignored), and set the `GOOGLE_URL_SCHEME` build setting to the plist's `REVERSED_CLIENT_ID`.
-3. **Neon.** Create a project at [neon.tech](https://neon.tech) on Postgres 17 in AWS `us-east-1`, the closest region to `us-east4`. Copy the direct connection string (not the pooled one).
+3. **Neon.** Create a project at [neon.tech](https://neon.tech) on Postgres 18 in AWS `us-east-1`, the closest region to `us-east4`. Copy the direct connection string (not the pooled one).
 4. **Google Cloud.** Run the setup script once, signed in to `gcloud` as the project's owner. It asks for the Neon string and an `/analytics` password, stores both in Secret Manager, and sets up keyless deploys from this repo's `main`:
    ```sh
    PROJECT=<firebase-project-id> sh scripts/setup-gcp.sh
