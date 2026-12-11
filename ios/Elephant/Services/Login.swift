@@ -11,6 +11,8 @@ import UIKit
 @MainActor @Observable
 final class Login {
     private(set) var isSignedIn = false
+    /// The signed-in person's Firebase user ID: whose captures the phone shows and backs up.
+    private(set) var userID: String?
     private var listener: AuthStateDidChangeListenerHandle?
 
     static let isConfigured = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil
@@ -22,8 +24,12 @@ final class Login {
         guard Self.isConfigured else { return }
         FirebaseApp.configure()
         isSignedIn = Auth.auth().currentUser != nil
+        userID = Auth.auth().currentUser?.uid
         listener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            MainActor.assumeIsolated { self?.isSignedIn = user != nil }
+            MainActor.assumeIsolated {
+                self?.isSignedIn = user != nil
+                self?.userID = user?.uid
+            }
         }
     }
 

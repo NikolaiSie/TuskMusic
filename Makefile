@@ -4,7 +4,7 @@
 SIM ?= iPhone 17
 UV  := cd server && uv run
 
-.PHONY: help setup server check lint types test migrations openapi eval ios-build ios-test ios-lint
+.PHONY: help setup server check lint types test migrations openapi eval ios-build ios-test ios-eval ios-lint
 
 help:            ## List the targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -42,6 +42,11 @@ ios-build:       ## Build the app for the simulator
 
 ios-test:        ## Build and run the app's unit tests on the simulator
 	cd ios && rm -rf build/TestResults.xcresult && xcodebuild -project Elephant.xcodeproj -scheme Elephant -destination 'platform=iOS Simulator,name=$(SIM)' -derivedDataPath build -resultBundlePath build/TestResults.xcresult -quiet test
+
+ios-eval:        ## Score the phone's transcriber on eval/fragments, as `make eval` scores the server's
+	cd ios && TEST_RUNNER_TUSK_EVAL=1 xcodebuild -project Elephant.xcodeproj -scheme Elephant -destination 'platform=iOS Simulator,name=$(SIM)' -derivedDataPath build -quiet test -only-testing:ElephantTests/TranscriberEvalTests
+	uv run --project server python eval/score.py --predictions eval/swift-out
+	uv run --project server python eval/score_key.py --predictions eval/swift-out
 
 ios-lint:        ## SwiftLint (brew install swiftlint)
 	cd ios && swiftlint lint --strict

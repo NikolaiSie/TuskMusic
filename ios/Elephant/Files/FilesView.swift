@@ -1,26 +1,23 @@
 import SwiftUI
 
-/// Every capture, newest first. Each one is a file you can open, keep or trash.
+/// Every capture, newest first. Each one is a file you can open, keep or trash. They are on
+/// the phone, so the list is there with or without a network; pulling down backs up now.
 struct FilesView: View {
     @Environment(Login.self) private var login: Login?
-    @State private var captures: [Capture] = []
+    @Environment(CaptureStore.self) private var store
     @State private var status = Capture.Status.inbox
-    @State private var error: String?
 
     var body: some View {
         NavigationStack {
-            List(captures) { capture in
+            List(store.captures(status: status)) { capture in
                 NavigationLink {
-                    CaptureDetailView(capture: capture) { await load() }
+                    CaptureDetailView(id: capture.id)
                 } label: {
                     CaptureRow(capture: capture)
                 }
             }
             .overlay {
-                if let error {
-                    ContentUnavailableView("Can't reach the server", systemImage: "wifi.slash",
-                                           description: Text(error))
-                } else if captures.isEmpty {
+                if store.captures(status: status).isEmpty {
                     ContentUnavailableView(emptyTitle, systemImage: "folder", description: emptyHint)
                 }
             }
@@ -39,8 +36,7 @@ struct FilesView: View {
                     Button("Sign Out") { try? login.signOut() }
                 }
             }
-            .task(id: status) { await load() }
-            .refreshable { await load() }
+            .refreshable { await Backup(store: store).run() }
         }
     }
 
@@ -54,18 +50,5 @@ struct FilesView: View {
 
     private var emptyHint: Text? {
         status == .inbox ? Text("Hum something on the Capture tab.") : nil
-    }
-
-    private func load() async {
-        do {
-            captures = try await APIClient().files(status: status)
-            error = nil
-        } catch is CancellationError {
-            return
-        } catch let urlError as URLError where urlError.code == .cancelled {
-            return
-        } catch {
-            self.error = error.localizedDescription
-        }
     }
 }

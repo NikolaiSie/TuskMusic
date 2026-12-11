@@ -2,11 +2,13 @@ import SwiftUI
 
 /// Where the music lives: the circle of fifths, with the key of the chosen capture lit.
 struct KeyMapView: View {
-    @State private var captures: [Capture] = []
+    @Environment(CaptureStore.self) private var store
     @State private var chosenID: Capture.ID?
-    @State private var error: String?
     /// A key tapped on the circle, waiting for the person to confirm it.
     @State private var proposed: MusicalKey?
+
+    /// New and kept captures, newest first. Trashed ones stay out of the way.
+    private var captures: [Capture] { store.captures.filter { $0.status != .trashed } }
 
     /// The capture the circle shows: the one tapped, or the newest.
     private var chosen: Capture? { captures.first { $0.id == chosenID } ?? captures.first }
@@ -15,10 +17,7 @@ struct KeyMapView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let error {
-                    ContentUnavailableView("Can't reach the server", systemImage: "wifi.slash",
-                                           description: Text(error))
-                } else if captures.isEmpty {
+                if captures.isEmpty {
                     ContentUnavailableView("No key yet", systemImage: "circle.dashed",
                                            description: Text("Capture a melody and its key shows up here."))
                 } else {
@@ -35,8 +34,6 @@ struct KeyMapView: View {
                 }
             }
             .navigationTitle("Key")
-            .task { await load() }
-            .refreshable { await load() }
         }
     }
 
@@ -80,28 +77,16 @@ struct KeyMapView: View {
         .confirmationDialog("Change the key to \(proposed?.name ?? "")?", isPresented: isProposing,
                             titleVisibility: .visible) {
             Button("Change to \(proposed?.name ?? "")") {
-                if let proposed, let chosen { Task { await correct(chosen, to: proposed) } }
+                if let proposed, let chosen { store.correctKey(chosen.id, to: proposed) }
             }
         }
     }
 
-    /// A key the person set reads as fact, not "Likely". The server remembers it across launches.
+    /// A key the person set reads as fact, not "Likely". The phone remembers it across launches.
     private var isCorrected: Bool { chosen?.keyCorrected == true }
 
     private var isProposing: Binding<Bool> {
         Binding(get: { proposed != nil }, set: { if !$0 { proposed = nil } })
-    }
-
-    /// Save the person's key on the server and show the capture as it comes back.
-    private func correct(_ capture: Capture, to key: MusicalKey) async {
-        do {
-            let updated = try await APIClient().correctKey(capture, to: key)
-            if let index = captures.firstIndex(where: { $0.id == updated.id }) {
-                captures[index] = updated
-            }
-        } catch {
-            self.error = error.localizedDescription
-        }
     }
 
     private func row(for capture: Capture) -> some View {
@@ -125,25 +110,9 @@ struct KeyMapView: View {
         }
         .buttonStyle(.plain)
     }
-
-    /// New and kept captures, newest first. Trashed ones stay out of the way.
-    private func load() async {
-        do {
-            let client = APIClient()
-            async let new = client.files(status: .inbox)
-            async let kept = client.files(status: .kept)
-            captures = try await (new + kept).sorted { $0.createdAt > $1.createdAt }
-            error = nil
-        } catch is CancellationError {
-            return
-        } catch let urlError as URLError where urlError.code == .cancelled {
-            return
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
 }
 
 #Preview {
     KeyMapView()
+        .environment(CaptureStore(folder: CaptureStore.folder(for: "preview")))
 }

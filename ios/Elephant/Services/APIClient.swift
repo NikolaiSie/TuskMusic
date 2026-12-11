@@ -32,60 +32,40 @@ struct APIClient {
         return try Self.decoder.decode([Capture].self, from: data)
     }
 
-    /// Keep it, trash it, or bring it back. The server returns the capture as it now stands.
-    @discardableResult
-    func move(_ capture: Capture, to status: Capture.Status) async throws -> Capture {
-        var request = URLRequest(url: baseURL.appending(path: "api/captures/\(capture.id)"))
-        request.httpMethod = "PATCH"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["status": status.rawValue])
-        return try Self.decoder.decode(Capture.self, from: await send(request, expecting: 200))
-    }
-
-    /// Name a capture, or pass nil (or a blank name) to clear it. The server trims it and
-    /// returns the capture as it now stands.
-    @discardableResult
-    func rename(_ capture: Capture, to name: String?) async throws -> Capture {
-        var request = URLRequest(url: baseURL.appending(path: "api/captures/\(capture.id)"))
-        request.httpMethod = "PATCH"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try Self.renameBody(name)
-        return try Self.decoder.decode(Capture.self, from: await send(request, expecting: 200))
-    }
-
-    /// `{"name": "Chorus"}`, or `{"name": null}` to clear it. The key is always sent, because a
-    /// missing name tells the server to leave the name alone.
-    static func renameBody(_ name: String?) throws -> Data {
-        // A dictionary of optionals encodes nil as null, where a synthesized struct would drop it.
-        try JSONEncoder().encode(["name": name])
-    }
-
-    /// Replace the detected key with the one the person says it is. The server refuses a
-    /// key that isn't on the circle, and returns the capture as it now stands.
-    @discardableResult
-    func correctKey(_ capture: Capture, to key: MusicalKey) async throws -> Capture {
-        var request = URLRequest(url: baseURL.appending(path: "api/captures/\(capture.id)"))
-        request.httpMethod = "PATCH"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try Self.keyBody(key)
-        return try Self.decoder.decode(Capture.self, from: await send(request, expecting: 200))
-    }
-
-    /// `{"key": "F♯ major"}`, spelled as the circle spells it, which is the only spelling the
-    /// server takes.
-    static func keyBody(_ key: MusicalKey) throws -> Data {
-        try JSONEncoder().encode(["key": key.name])
-    }
-
-    /// Send a take to the server, which transcribes it. The response is the capture and its notes.
-    func upload(audio file: URL) async throws -> Capture {
+    /// Send a take to the server, which transcribes it too. The response is the capture and its
+    /// notes. A capture the phone already made passes its own id and time, so the server files
+    /// it under the same id, and sending it twice is harmless: the second time answers 200.
+    func upload(audio file: URL, id: Capture.ID? = nil, createdAt: Date? = nil) async throws -> Capture {
         let boundary = "elephant-\(UUID().uuidString)"
         var request = URLRequest(url: baseURL.appending(path: "api/captures"))
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var fields: [(String, String)] = []
+        if let id { fields.append(("id", id)) }
+        if let createdAt { fields.append(("createdAt", createdAt.ISO8601Format())) }
         request.httpBody = Self.multipart(audio: try Data(contentsOf: file), filename: file.lastPathComponent,
-                                          boundary: boundary)
-        return try Self.decoder.decode(Capture.self, from: await send(request, expecting: 201))
+                                          boundary: boundary, fields: fields)
+        let data = try await send(request, expecting: [201, 200])
+        return try Self.decoder.decode(Capture.self, from: data)
+    }
+
+    /// Bring the server's copy up to date with the phone's: status, name, and the key if the
+    /// person set it.
+    @discardableResult
+    func sync(_ capture: Capture) async throws -> Capture {
+        var request = URLRequest(url: baseURL.appending(path: "api/captures/\(capture.id)"))
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try Self.syncBody(capture)
+        return try Self.decoder.decode(Capture.self, from: await send(request, expecting: 200))
+    }
+
+    /// `{"status": "kept", "name": null}`, plus `"key"` only when the person set it: sending the
+    /// detected key would mark it as theirs.
+    static func syncBody(_ capture: Capture) throws -> Data {
+        var body: [String: Any] = ["status": capture.status.rawValue, "name": capture.name ?? NSNull()]
+        if capture.keyCorrected == true, let key = capture.key { body["key"] = key }
+        return try JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
     }
 
     /// Report something a person did, for the analytics page.
@@ -99,6 +79,10 @@ struct APIClient {
 
     /// Say who is asking, send it, and turn anything but the expected status into an error.
     private func send(_ original: URLRequest, expecting expected: Int) async throws -> Data {
+        try await send(original, expecting: [expected])
+    }
+
+    private func send(_ original: URLRequest, expecting expected: Set<Int>) async throws -> Data {
         var request = original
         if let token = try await idToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -106,15 +90,20 @@ struct APIClient {
             request.setValue(ownerID, forHTTPHeaderField: "X-Owner-Id")
         }
         let (data, response) = try await session.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == expected else {
+        guard let status = (response as? HTTPURLResponse)?.statusCode, expected.contains(status) else {
             throw APIError(message: Self.detail(in: data))
         }
         return data
     }
 
-    /// The one-file form `POST /api/captures` expects, with the file in the field `audio`.
-    static func multipart(audio: Data, filename: String, boundary: String) -> Data {
+    /// The form `POST /api/captures` expects: any plain fields, then the file in the field `audio`.
+    static func multipart(audio: Data, filename: String, boundary: String,
+                          fields: [(String, String)] = []) -> Data {
         var body = Data()
+        for (name, value) in fields {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+        }
         body.append(Data("--\(boundary)\r\n".utf8))
         body.append(Data("Content-Disposition: form-data; name=\"audio\"; filename=\"\(filename)\"\r\n".utf8))
         body.append(Data("Content-Type: audio/mp4\r\n\r\n".utf8))

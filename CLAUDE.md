@@ -26,5 +26,6 @@ make server      # run the API on :8000
 make check       # what CI runs on Linux
 make ios-test    # the app's unit tests
 make openapi     # after a deliberate API change
-make eval        # score the transcriber
+make eval        # score the transcriber (server)
+make ios-eval    # score the phone's copy of it; the two must agree
 ```

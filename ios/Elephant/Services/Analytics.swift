@@ -24,8 +24,9 @@ struct AnalyticsEvent: Encodable, Equatable {
     static let captureKept = AnalyticsEvent(name: "capture_kept")
     static let captureTrashed = AnalyticsEvent(name: "capture_trashed")
 
-    static func captureUploaded(seconds: TimeInterval, snaps: Int) -> AnalyticsEvent {
-        AnalyticsEvent(name: "capture_uploaded", properties: [
+    /// A take was read into notes, on the phone.
+    static func captureTranscribed(seconds: TimeInterval, snaps: Int) -> AnalyticsEvent {
+        AnalyticsEvent(name: "capture_transcribed", properties: [
             "seconds": .number(seconds.rounded()),
             "snaps": .number(Double(snaps))
         ])
@@ -34,13 +35,14 @@ struct AnalyticsEvent: Encodable, Equatable {
     /// Why it failed, as one of two words: an error's own message is free text.
     static func captureFailed(_ error: Error) -> AnalyticsEvent {
         AnalyticsEvent(name: "capture_failed", properties: [
-            "reason": .text(error is URLError ? "network" : "server")
+            "reason": .text(error is URLError ? "network" : "phone")
         ])
     }
 }
 
 enum Analytics {
-    /// Fire and forget. Analytics never blocks the app, so a failed event is dropped.
+    /// Fire and forget. Analytics never blocks the app, so a failed event, or one sent with no
+    /// network, is dropped.
     static func record(_ event: AnalyticsEvent) {
         Task { try? await APIClient().record(event) }
     }

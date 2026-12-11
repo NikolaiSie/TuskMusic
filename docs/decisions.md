@@ -6,15 +6,25 @@ The choices the code is built on, and why. The course repo (GitLab, `mobileappde
 
 The SwiftUI app talks JSON over HTTPS to a FastAPI server, which keeps everything in a SQL database through SQLAlchemy.
 
-- **Why a server:** the transcriber needs Python's audio tools (librosa's pYIN, onset detection). On a server it can be scored against `eval/` on every change. The analytics page is the server's own, not a vendor console.
+- **Why a server:** accounts and a backup of every capture, the Python transcriber scored against `eval/` on every change, and an analytics page of our own rather than a vendor console. Since 2026-12-10 the app no longer needs it to work (below).
 - **Rejected:** app + Firebase only (nowhere to run Python, and the transcriber couldn't be scored in CI); a Node server (weaker audio libraries).
 
-## Transcribe on the server
+## Transcribe on the phone, and on the server (2026-12-10)
 
-`transcribe(audio) -> Transcription` in `server/app/transcribe/` turns a recording into a tempo, beat onsets, notes with pitch and timing confidence, and a key. The interface is fixed; the body can change freely, and `make eval` says whether a change helped.
+The app works with no network. `transcribe(audio) -> Transcription` exists twice: in Python in `server/app/transcribe/`, and ported step for step to Swift in `ios/Elephant/Transcribe/` (librosa's pYIN included). The phone reads every take itself, so notes appear at once, online or not. The server still transcribes every recording it is sent, so old captures can be re-run and the eval keeps scoring in CI.
 
-- **Rejected for now:** on the phone. It would work offline and cost nothing to run, but pitch tracking would have to be written by hand, and it could only be scored on a Mac.
-- **Cost:** each capture needs the network and waits a few seconds for the upload and transcription.
+- **The two must agree.** `make eval` scores the Python and `make ios-eval` scores the Swift, with the same scripts and fragments. On the day of the port they matched on every fragment (46.2% of notes, 18 of 29 keys). A change to the transcriber is made in both, and is not done until both scores move together.
+- **Why the change:** people capture ideas where there is no signal, and the course version could do nothing offline. The person asked for it on 2026-12-10, knowing it reverses the decision below.
+- **Replaced:** transcribing only on the server. It kept one transcriber, scored in CI on Linux, at the cost of needing the network for every capture.
+- **Cost:** two transcribers to keep in step, and the Swift one is scored only on a Mac (it runs in the simulator).
+
+## Captures live on the phone; the server is a backup (2026-12-10)
+
+`CaptureStore` keeps every capture and its recording on the phone, in a folder per account. Changes are saved there first. `Backup` uploads new captures, sends changes, and brings back captures the phone doesn't have (from another phone or a reinstall) whenever the app is open and online. With no network it waits.
+
+- **One id everywhere.** The phone makes the capture's UUID and sends it with the upload (`POST /api/captures` takes `id` and `createdAt`), so a retried upload is not a second capture.
+- **Conflicts:** a change made on this phone and not yet sent wins. Otherwise the server's status, name and key win, so a change made on another phone arrives.
+- **A capture brought back from the server** has its notes but not its recording on the new phone. Nothing in the app needs the recording.
 
 ## Sign-in with Firebase Auth; the server checks the token itself
 
@@ -27,7 +37,7 @@ The app signs in with Firebase (Google, or email and password) and sends the ID 
 
 ## Recordings live in the database
 
-Each recording is kept in `captures.audio` (Postgres `bytea`), deferred so listing captures doesn't load them. They are kept so old captures can be re-run through a better transcriber and bad results debugged. Nothing serves them back yet; a route that does needs the same owner check as the other capture routes.
+On the server, each recording is kept in `captures.audio` (Postgres `bytea`), deferred so listing captures doesn't load them. They are kept so old captures can be re-run through a better transcriber and bad results debugged. Nothing serves them back yet; a route that does needs the same owner check as the other capture routes.
 
 - **Size:** about 16 KB per second, so a 30-second take is about 480 KB. The API refuses uploads over 10 MB.
 - **Why not object storage:** one fewer service and credential, and one backup covers everything. When the database gets big, moving `audio` to Cloud Storage touches `routes/captures.py` and that one column.

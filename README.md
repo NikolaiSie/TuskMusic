@@ -15,10 +15,10 @@ Tusk started as Team Elephant's project for ENGI E4502 at Columbia (Aidan Scamby
    Firebase Auth for sign-in             Cloud Run (deployed)                     Neon (deployed)
 ```
 
-- **`ios/`**: the SwiftUI app. One tab each for Capture, Files and Key. Sign-in is Firebase Auth.
-- **`server/`**: the FastAPI service. It stores captures, turns each recording into notes and a key, and serves an analytics page at `/analytics`. Tables are in `server/app/models.py`, with Alembic migrations in `server/migrations/`.
+- **`ios/`**: the SwiftUI app. One tab each for Capture, Files and Key. Sign-in is Firebase Auth. It works offline: it turns each take into notes on the phone (`ios/Elephant/Transcribe/`) and keeps captures there, backing them up to the server when it can.
+- **`server/`**: the FastAPI service. It backs up captures, turns each recording into notes and a key with the Python transcriber the phone's is ported from, and serves an analytics page at `/analytics`. Tables are in `server/app/models.py`, with Alembic migrations in `server/migrations/`.
 - **`docs/openapi.json`**: the API the app is built against. A test fails if the server drifts from it; `make openapi` regenerates it after a deliberate change.
-- **`eval/`**: thirty hummed fragments with known notes, and the scorer (`make eval`).
+- **`eval/`**: thirty hummed fragments with known notes, and the scorer (`make eval` for the server's transcriber, `make ios-eval` for the phone's).
 - **`docs/launch.md`**: what's left before the App Store. **`docs/decisions.md`**: why it's built this way.
 
 ## Run it
@@ -62,13 +62,13 @@ Every push to `main` runs CI (`.github/workflows/ci.yml`). If the checks pass, i
 | Images | Artifact Registry | A few cents a month |
 | HTTPS | Cloud Run's `*.run.app` address | Free |
 
-Check the current pricing pages before relying on these. When the database nears 0.5 GB, either move recordings to Cloud Storage (`captures.py` and the `audio` column) or move to Neon's paid plan. The first upload after the app has been idle waits for an instance to start and load librosa, a few seconds more than usual. If that's too slow, add `--min-instances 1` to the deploy step, at a few dollars a month.
+Check the current pricing pages before relying on these. When the database nears 0.5 GB, either move recordings to Cloud Storage (`captures.py` and the `audio` column) or move to Neon's paid plan. The first backup after the service has been idle waits for an instance to start and load librosa. Nobody waits on it, because the phone reads its own notes; if it ever matters, add `--min-instances 1` to the deploy step, at a few dollars a month.
 
 ### One-time setup
 
 1. **Firebase.** Create a Firebase project; its Google Cloud project hosts everything else. Link a billing account, which moves it to the pay-as-you-go plan that Cloud Run needs. Under *Authentication*, turn on Email/Password and Google.
 2. **The app's identity.** Choose a bundle ID you own, such as `com.yourname.tusk`, and put it in the Xcode project's `PRODUCT_BUNDLE_IDENTIFIER` (the app and the tests). Add an iOS app with that bundle ID in Firebase, download its `GoogleService-Info.plist` into `ios/Elephant/` (gitignored), and set the `GOOGLE_URL_SCHEME` build setting to the plist's `REVERSED_CLIENT_ID`.
-3. **Neon.** Create a project at [neon.tech](https://neon.tech) on Postgres 17 in AWS `us-east-1`, the closest region to `us-east4`. Copy the direct connection string (not the pooled one).
+3. **Neon.** Create a project at [neon.tech](https://neon.tech) on Postgres 18 in AWS `us-east-1`, the closest region to `us-east4`. Copy the direct connection string (not the pooled one).
 4. **Google Cloud.** Run the setup script once, signed in to `gcloud` as the project's owner. It asks for the Neon string and an `/analytics` password, stores both in Secret Manager, and sets up keyless deploys from this repo's `main`:
    ```sh
    PROJECT=<firebase-project-id> sh scripts/setup-gcp.sh

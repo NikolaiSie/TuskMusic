@@ -4,9 +4,10 @@ The plan for getting Tusk to the public App Store, and where it stands. Tick ite
 
 ## Where things stand (2026-12-08)
 
+- **The app works offline (2026-12-10).** Takes are transcribed on the phone by a Swift port of the server's transcriber, which scores the same on every fragment. Captures live on the phone and are backed up to the server when it is reachable (`docs/decisions.md`). Not yet tried on a real phone: how long a 30-second take takes to read on older iPhones.
 - **The app works end to end against a laptop server.** You record with a four-snap count-in and see the notes on a staff, shaded by confidence. Tapping a note shows alternatives. You can play it back, export MIDI, see the key on a circle of fifths, and keep, name or trash captures in Files. Sign-in works when a `GoogleService-Info.plist` is present.
 - **Transcriber:** 46.2% note accuracy over the 30 fragments, and the key right on 18 of 29 (the bar is 25 of 30). See "Transcriber quality" below.
-- **Infrastructure is written but not yet run for real.** The Cloud Run + Neon setup is checked locally: `make check`, the suite on Postgres 17, two migrations at once, the image serving on `$PORT` and transcribing an upload, and `make ios-test`. Nobody has yet run the GitHub workflow, `scripts/setup-gcp.sh`, the deploy permissions or a real Neon connection.
+- **Infrastructure is written but not yet run for real.** The Cloud Run + Neon setup is checked locally: `make check`, the suite on Postgres 17 (CI now runs 18, to match the Neon project), two migrations at once, the image serving on `$PORT` and transcribing an upload, and `make ios-test`. Nobody has yet run the GitHub workflow, `scripts/setup-gcp.sh`, the deploy permissions or a real Neon connection.
 - **Nothing is deployed.** `APIConfig.deployed` in the app is a placeholder (`https://tusk-api.invalid`).
 
 ## 1. Stand up the backend
@@ -17,8 +18,8 @@ Needs your accounts: Google Cloud/Firebase, Neon and GitHub. Follow the README's
 - **A permission error in the `deploy` job** names the missing permission. Grant it to `tusk-deployer` and add the grant to `setup-gcp.sh`, so the script stays the true record.
 - **Only `main` can deploy.** The sign-in is limited to pushes to `main` of `NikolaiSie/TuskMusic`. A renamed repo needs the provider's attribute condition updated.
 
-- [ ] Firebase project, billing linked, Email/Password and Google sign-in turned on
-- [ ] Neon project (Postgres 17, AWS `us-east-1`)
+- [x] Firebase project, billing linked, Email/Password and Google sign-in turned on
+- [x] Neon project (Postgres 18, AWS `us-east-1`): `tusk-music-database`
 - [ ] `scripts/setup-gcp.sh` run, and the three GitHub variables set
 - [ ] First deploy from `main` succeeds
 - [ ] `curl <url>/health` returns `{"status":"ok"}`, and `curl <url>/api/captures` returns 401
@@ -72,7 +73,7 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 
 - [ ] **A privacy policy at a public URL,** linked from `SignInView` and the account menu, and entered in App Store Connect. It should cover:
   - what is collected (below)
-  - that recordings are kept on the server to transcribe them and improve the transcriber
+  - that recordings are kept on the phone, and backed up to the server when online, where they are also used to improve the transcriber
   - who processes the data: Google Cloud and Firebase, and Neon
   - that there are no ads, no tracking and no selling
   - how long data is kept
@@ -87,8 +88,8 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
   - **Usage Data › Product Interaction**: Analytics. These are the events in `ios/Elephant/Services/Analytics.swift`:
     - `app_opened`
     - `capture_started`
-    - `capture_uploaded` (seconds, snaps)
-    - `capture_failed` (reason: network or server)
+    - `capture_transcribed` (seconds, snaps)
+    - `capture_failed` (reason: network or phone)
     - `capture_kept`
     - `capture_trashed`
     - `note_tapped` (confidence rounded to 0.1)
@@ -103,7 +104,9 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 ## 4. Before submitting
 
 - [ ] TestFlight, internal testers first: several phones and several voices. Record takes in the app and check the levels, because the silence floor is fixed at -50 dBFS and was set on Voice Memos recordings.
-- [ ] A cold start on cellular data: the first upload after the server has been idle should show progress and not time out. URLSession waits 60 s by default.
+- [ ] Airplane mode: record, keep, rename and re-key captures, then go back online and see them arrive on the server.
+- [ ] How long a 30-second take takes to read on the oldest iPhone iOS 18 supports. The Viterbi step is the slow part.
+- [ ] A cold start on cellular data: the first backup after the server has been idle should not time out. URLSession waits 60 s by default.
 - [ ] Screenshots for the 6.9" iPhone size, a description, keywords, the Music category, the age rating and the copyright line.
 - [ ] Submit for review.
 
@@ -117,7 +120,7 @@ The app offers Google sign-in, so it must also offer a privacy-focused option. S
 
 ## Transcriber quality
 
-This is the product's core, and it decides whether people keep the app. `make eval` scores notes and `eval/score_key.py` scores keys. Never tune the transcriber on a fragment and then report its score on that same fragment as progress (`eval/fragments/README.md`).
+This is the product's core, and it decides whether people keep the app. `make eval` scores notes and `eval/score_key.py` scores keys. The phone has its own copy of the transcriber, scored by `make ios-eval`: every change is made in both, and both scores must move together. Never tune the transcriber on a fragment and then report its score on that same fragment as progress (`eval/fragments/README.md`).
 
 What is known to be wrong, largest first:
 

@@ -1,14 +1,16 @@
 import AVFAudio
 import SwiftUI
 
-/// Snap the beat, hum the line. One button: tap to record, tap to stop.
+/// Snap the beat, hum the line. One button: tap to record, tap to stop. The notes are read on
+/// the phone, so this works with no network; the capture is backed up later.
 struct CaptureView: View {
+    @Environment(CaptureStore.self) private var store
     @State private var micAllowed: Bool?
     @State private var recorder = Recorder()
-    @State private var upload = Upload.idle
+    @State private var reading = Reading.idle
 
-    private enum Upload {
-        case idle, sending
+    private enum Reading {
+        case idle, working
         case done(Capture)
         case failed(String)
     }
@@ -41,7 +43,7 @@ struct CaptureView: View {
             }
             .navigationTitle("Capture")
             .task { micAllowed = await AVAudioApplication.requestRecordPermission() }
-            .onChange(of: take) { Task { await send() } }
+            .onChange(of: take) { Task { await read() } }
         }
     }
 
@@ -66,10 +68,10 @@ struct CaptureView: View {
     }
 
     @ViewBuilder private var result: some View {
-        switch upload {
+        switch reading {
         case .idle:
             EmptyView()
-        case .sending:
+        case .working:
             ProgressView("Finding the notes…")
         case .done(let capture) where capture.notes.isEmpty:
             Text("No notes heard. Try humming a little closer.")
@@ -85,10 +87,10 @@ struct CaptureView: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                 HStack {
-                    Button("Try Again") { Task { await send() } }
+                    Button("Try Again") { Task { await read() } }
                     Button("Discard", role: .destructive) {
                         recorder.discard()
-                        upload = .idle
+                        reading = .idle
                     }
                 }
             }
@@ -96,25 +98,24 @@ struct CaptureView: View {
         }
     }
 
-    /// Send the take as soon as recording stops. Once the server has it, the phone's copy can go.
-    private func send() async {
+    /// Read the notes as soon as recording stops. The store keeps the take from here on.
+    private func read() async {
         guard case .recorded(let file, let seconds) = recorder.state else {
-            upload = .idle
+            reading = .idle
             return
         }
-        upload = .sending
-        let outcome: Upload
+        reading = .working
+        let outcome: Reading
         do {
-            let capture = try await APIClient().upload(audio: file)
+            let capture = try await store.add(take: file)
             outcome = .done(capture)
-            try? FileManager.default.removeItem(at: file)
-            Analytics.record(.captureUploaded(seconds: seconds, snaps: capture.beatOnsets.count))
+            Analytics.record(.captureTranscribed(seconds: seconds, snaps: capture.beatOnsets.count))
         } catch {
-            outcome = .failed(error.localizedDescription)
+            outcome = .failed("Couldn't keep that recording. \(error.localizedDescription)")
             Analytics.record(.captureFailed(error))
         }
-        // A new take may have started while this one was on its way.
-        if take == file { upload = outcome }
+        // A new take may have started while this one was being read.
+        if take == file { reading = outcome }
     }
 
     static func elapsed(_ seconds: TimeInterval) -> String {
@@ -151,4 +152,5 @@ private struct RecordButton: View {
 
 #Preview {
     CaptureView()
+        .environment(CaptureStore(folder: CaptureStore.folder(for: "preview")))
 }

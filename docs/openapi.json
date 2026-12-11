@@ -60,6 +60,30 @@
             "contentMediaType": "application/octet-stream",
             "title": "Audio",
             "type": "string"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdat"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           }
         },
         "required": [
@@ -477,6 +501,7 @@
         ]
       },
       "post": {
+        "description": "Store a recording and transcribe it. With an `id` the phone already gave it, a second\nupload of the same capture returns the first (200) instead of making another.",
         "operationId": "create_capture_api_captures_post",
         "parameters": [
           {

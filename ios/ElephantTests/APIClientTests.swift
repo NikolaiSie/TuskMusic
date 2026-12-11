@@ -24,6 +24,24 @@ final class StubProtocol: URLProtocol {
     }
 }
 
+extension URLRequest {
+    /// The body as sent. A URLProtocol sees it as a stream, not as `httpBody`.
+    var bodyData: Data? {
+        if let httpBody { return httpBody }
+        guard let stream = httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: buffer.count)
+            guard read > 0 else { break }
+            data.append(buffer, count: read)
+        }
+        return data
+    }
+}
+
 @Suite(.serialized)
 struct APIClientTests {
     private func client(token: String? = nil) throws -> APIClient {
@@ -91,35 +109,38 @@ struct APIClientTests {
         #expect(StubProtocol.lastRequest?.url?.query == "status=kept")
     }
 
-    @Test func keepingPatchesTheCapture() async throws {
+    @Test func anUploadCarriesThePhonesIdAndTime() async throws {
+        stub(200, WireFormatTests.capture)
+        _ = try await client().upload(audio: take(), id: "7d1c0e4a-0000-4000-8000-000000000001",
+                                      createdAt: Date(timeIntervalSince1970: 0))
+        let body = String(bytes: StubProtocol.lastRequest?.bodyData ?? Data(), encoding: .utf8) ?? ""
+        #expect(body.contains("name=\"id\"\r\n\r\n7d1c0e4a-0000-4000-8000-000000000001\r\n"))
+        #expect(body.contains("name=\"createdAt\"\r\n\r\n1970-01-01T00:00:00Z\r\n"))
+    }
+
+    @Test func syncPatchesTheCapture() async throws {
         stub(200, WireFormatTests.capture)
         let capture = try capture()
-        try await client().move(capture, to: .kept)
+        try await client().sync(capture)
         #expect(StubProtocol.lastRequest?.httpMethod == "PATCH")
         #expect(StubProtocol.lastRequest?.url?.path == "/api/captures/\(capture.id)")
     }
 
-    @Test func renamingPatchesTheCapture() async throws {
-        stub(200, WireFormatTests.capture)
-        let capture = try capture()
-        try await client().rename(capture, to: "Hook")
-        #expect(StubProtocol.lastRequest?.httpMethod == "PATCH")
-        #expect(StubProtocol.lastRequest?.url?.path == "/api/captures/\(capture.id)")
+    @Test func syncSendsAClearedNameAsNullAndNoGuessedKey() throws {
+        var capture = try capture()
+        capture.status = .kept
+        capture.key = "D minor" // detected, not set: sending it would mark it as the person's
+        let body = String(bytes: try APIClient.syncBody(capture), encoding: .utf8)
+        #expect(body == #"{"name":null,"status":"kept"}"#)
     }
 
-    @Test func correctingTheKeyPatchesTheCapture() async throws {
-        stub(200, WireFormatTests.capture)
-        let capture = try capture()
-        try await client().correctKey(capture, to: try #require(MusicalKey("B♭ major")))
-        #expect(StubProtocol.lastRequest?.httpMethod == "PATCH")
-        #expect(StubProtocol.lastRequest?.url?.path == "/api/captures/\(capture.id)")
-    }
-
-    @Test func aCorrectedKeyIsSentInTheCirclesSpelling() throws {
-        // Typed as "F#", sent as "F♯": the server refuses any other spelling.
-        let body = try APIClient.keyBody(try #require(MusicalKey("F# major")))
-        let sent = try JSONDecoder().decode([String: String].self, from: body)
-        #expect(sent == ["key": "F♯ major"])
+    @Test func syncSendsANameAndAKeyThePersonSet() throws {
+        var capture = try capture()
+        capture.name = "Hook"
+        capture.key = try #require(MusicalKey("F# major")).name // sent as the circle spells it
+        capture.keyCorrected = true
+        let sent = try JSONDecoder().decode([String: String].self, from: APIClient.syncBody(capture))
+        #expect(sent == ["name": "Hook", "status": "inbox", "key": "F♯ major"])
     }
 
     @Test func aSignedInRequestSendsItsToken() async throws {
@@ -145,14 +166,14 @@ struct APIClientTests {
     @Test func failuresOnlySayTheirKind() {
         #expect(AnalyticsEvent.captureFailed(URLError(.timedOut)).properties["reason"] == .text("network"))
         let refused = APIError(message: "Something a person might have typed")
-        #expect(AnalyticsEvent.captureFailed(refused).properties["reason"] == .text("server"))
+        #expect(AnalyticsEvent.captureFailed(refused).properties["reason"] == .text("phone"))
     }
 
     @Test func eventsEncodeAsTheServerExpects() throws {
-        let data = try JSONEncoder().encode(AnalyticsEvent.captureUploaded(seconds: 6.4, snaps: 4))
+        let data = try JSONEncoder().encode(AnalyticsEvent.captureTranscribed(seconds: 6.4, snaps: 4))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let properties = try #require(object["properties"] as? [String: Double])
-        #expect(object["name"] as? String == "capture_uploaded")
+        #expect(object["name"] as? String == "capture_transcribed")
         #expect(properties == ["seconds": 6, "snaps": 4])
     }
 }
