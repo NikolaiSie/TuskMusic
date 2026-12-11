@@ -32,6 +32,7 @@ xcuserdata/
 
 # Eval output
 eval/metrics.txt
+eval/swift-out/
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json

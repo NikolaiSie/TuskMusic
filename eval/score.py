@@ -12,6 +12,10 @@ and (with --record) stored for the analytics page.
 
 Run it with `make eval`. To record a score on the deployed server's page, point it at that
 database: `ELEPHANT_DATABASE_URL=<the Neon URL> make eval`.
+
+`--predictions DIR` scores notes written down elsewhere instead of running the Python: one
+`<fragment>.json` per fragment, `{"notes": [{"midi": 64, "onsetBeat": 0.0}, ...], "key": ...}`.
+`make ios-eval` uses it to score the phone's transcriber (ios/Elephant/Transcribe/).
 """
 
 import argparse
@@ -26,6 +30,15 @@ sys.path.insert(0, str(ROOT.parent / "server"))
 from app.transcribe import transcribe  # noqa: E402
 
 TOLERANCE_BEATS = 0.25
+
+
+def heard(audio: Path, predictions: Path | None) -> list[tuple[int, float]]:
+    """(midi, onset beat) of each note found in one fragment: by the Python transcriber, or
+    as written in `predictions`."""
+    if predictions is None:
+        return [(n.midi, n.onset_beat) for n in transcribe(audio).notes]
+    notes = json.loads((predictions / f"{audio.stem}.json").read_text())["notes"]
+    return [(int(n["midi"]), float(n["onsetBeat"])) for n in notes]
 
 
 def current_commit() -> str:
@@ -43,17 +56,17 @@ def current_commit() -> str:
     return out.stdout.strip()
 
 
-def score_one(audio: Path, truth: list[dict[str, float]]) -> tuple[int, int]:
-    found = transcribe(audio).notes
+def score_one(
+    audio: Path, truth: list[dict[str, float]], predictions: Path | None = None
+) -> tuple[int, int]:
     hits = 0
-    unused = list(found)
+    unused = heard(audio, predictions)
     for note in truth:
         match = next(
             (
                 f
                 for f in unused
-                if f.midi == note["midi"]
-                and abs(f.onset_beat - note["onsetBeat"]) <= TOLERANCE_BEATS
+                if f[0] == note["midi"] and abs(f[1] - note["onsetBeat"]) <= TOLERANCE_BEATS
             ),
             None,
         )
@@ -66,17 +79,21 @@ def score_one(audio: Path, truth: list[dict[str, float]]) -> tuple[int, int]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", action="store_true", help="store the run for /analytics")
+    parser.add_argument("--predictions", type=Path, help="score the notes in DIR/<fragment>.json")
     args = parser.parse_args()
+    if args.record and args.predictions:
+        parser.error("--record stores the Python transcriber's score only")
 
     pairs = sorted((p.with_suffix(".m4a"), p) for p in (ROOT / "fragments").glob("*.json"))
     hits = total = 0
     for audio, truth_file in pairs:
-        h, t = score_one(audio, json.loads(truth_file.read_text())["notes"])
+        h, t = score_one(audio, json.loads(truth_file.read_text())["notes"], args.predictions)
         print(f"{audio.stem:40} {h:3}/{t:<3}")
         hits, total = hits + h, total + t
     accuracy = hits / total if total else 0.0
     print(f"\n{len(pairs)} fragments, note accuracy {accuracy:.1%}")
-    (ROOT / "metrics.txt").write_text(f"note_accuracy {accuracy:.4f}\nfragments {len(pairs)}\n")
+    if args.predictions is None:
+        (ROOT / "metrics.txt").write_text(f"note_accuracy {accuracy:.4f}\nfragments {len(pairs)}\n")
 
     if args.record:
         from app.db import SessionLocal
