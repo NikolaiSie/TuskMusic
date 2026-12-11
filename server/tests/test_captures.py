@@ -22,6 +22,40 @@ def test_an_upload_lands_in_the_inbox(client: TestClient) -> None:
     assert [c["id"] for c in inbox] == [capture["id"]]
 
 
+def test_an_upload_keeps_the_id_and_time_the_phone_gave_it(client: TestClient) -> None:
+    form = {"id": "0b8e2c1a-5b1f-4c8e-9a51-3c2f0d9e7a10", "createdAt": "2026-12-01T09:30:00Z"}
+    response = client.post("/api/captures", files=AUDIO, data=form, headers={"X-Owner-Id": "mira"})
+    assert response.status_code == 201
+    assert response.json()["id"] == form["id"]
+    assert response.json()["createdAt"].startswith("2026-12-01T09:30:00")
+
+
+def test_uploading_the_same_capture_twice_keeps_one(client: TestClient) -> None:
+    # The phone retries an upload whose answer it never got; that must not make a second one.
+    form = {"id": "0b8e2c1a-5b1f-4c8e-9a51-3c2f0d9e7a10"}
+    first = client.post("/api/captures", files=AUDIO, data=form, headers={"X-Owner-Id": "mira"})
+    again = client.post("/api/captures", files=AUDIO, data=form, headers={"X-Owner-Id": "mira"})
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert again.json()["id"] == first.json()["id"]
+    assert len(client.get("/api/captures", headers={"X-Owner-Id": "mira"}).json()) == 1
+
+
+def test_an_id_someone_else_has_is_refused(client: TestClient) -> None:
+    form = {"id": "0b8e2c1a-5b1f-4c8e-9a51-3c2f0d9e7a10"}
+    client.post("/api/captures", files=AUDIO, data=form, headers={"X-Owner-Id": "mira"})
+    taken = client.post("/api/captures", files=AUDIO, data=form, headers={"X-Owner-Id": "jacob"})
+    assert taken.status_code == 409
+    assert client.get("/api/captures", headers={"X-Owner-Id": "jacob"}).json() == []
+    assert len(client.get("/api/captures", headers={"X-Owner-Id": "mira"}).json()) == 1
+
+
+def test_an_id_must_be_a_uuid(client: TestClient) -> None:
+    response = client.post(
+        "/api/captures", files=AUDIO, data={"id": "chorus"}, headers={"X-Owner-Id": "mira"}
+    )
+    assert response.status_code == 422
+
+
 def test_the_wire_is_camel_case_for_swift(client: TestClient) -> None:
     capture = upload(client)
     assert {"createdAt", "tempoBpm", "beatOnsets", "notes"} <= capture.keys()
