@@ -8,11 +8,9 @@ import Foundation
 /// A release build ignores the file and always talks to the deployed server.
 enum APIConfig {
     /// Cloud Run's URL for the service, from
-    /// `gcloud run services describe tusk-api --region us-east4 --format='value(status.url)'`.
-    /// The .invalid placeholder never resolves, so a build made before the first deploy fails
-    /// loudly instead of talking to someone else's server.
+    /// `gcloud run services describe tusk-api --project tusk-music --region us-east4 --format='value(status.url)'`.
     static let deployed: URL = {
-        guard let url = URL(string: "https://tusk-api.invalid") else {
+        guard let url = URL(string: "https://tusk-api-mgk7ptee4a-uk.a.run.app") else {
             preconditionFailure("The deployed server's URL is malformed")
         }
         return url
