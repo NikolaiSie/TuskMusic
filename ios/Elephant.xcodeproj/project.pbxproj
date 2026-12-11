@@ -327,7 +327,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				GOOGLE_URL_SCHEME = "com.googleusercontent.apps.41580465789-lbcak74jv5ck2jp2ncro0df4ap34j0pl";
+				GOOGLE_URL_SCHEME = "com.googleusercontent.apps.385080868750-gpmc17d4fvhgngcbrkjranti8qraq0q6";
 				INFOPLIST_FILE = "Elephant-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Tusk;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Tusk listens while you hum so it can write your melody down.";
@@ -340,7 +340,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = edu.columbia.eng4502.elephant;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nikolaisie.tuskmusic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -356,7 +356,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				GOOGLE_URL_SCHEME = "com.googleusercontent.apps.41580465789-lbcak74jv5ck2jp2ncro0df4ap34j0pl";
+				GOOGLE_URL_SCHEME = "com.googleusercontent.apps.385080868750-gpmc17d4fvhgngcbrkjranti8qraq0q6";
 				INFOPLIST_FILE = "Elephant-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Tusk;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Tusk listens while you hum so it can write your melody down.";
@@ -369,7 +369,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = edu.columbia.eng4502.elephant;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nikolaisie.tuskmusic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -384,7 +384,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = edu.columbia.eng4502.elephant.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nikolaisie.tuskmusic.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Elephant.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Elephant";
@@ -399,7 +399,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = edu.columbia.eng4502.elephant.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nikolaisie.tuskmusic.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Elephant.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Elephant";

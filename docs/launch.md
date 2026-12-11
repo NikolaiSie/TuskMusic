@@ -31,8 +31,8 @@ Needs your accounts: Google Cloud/Firebase, Neon and GitHub. Follow the README's
 In the Xcode project's build settings: a change to `ios/Elephant.xcodeproj`, so make it in Xcode and commit the result.
 
 - [ ] Apple Developer Program membership ($99 a year), and the team chosen under *Signing & Capabilities*
-- [ ] `PRODUCT_BUNDLE_IDENTIFIER`: a bundle ID you own for the app (it's `edu.columbia.eng4502.elephant` now), and `<that>.tests` for the tests
-- [ ] `GOOGLE_URL_SCHEME` set to the new Firebase app's `REVERSED_CLIENT_ID`
+- [x] `PRODUCT_BUNDLE_IDENTIFIER`: `com.nikolaisie.tuskmusic`, and `com.nikolaisie.tuskmusic.tests` for the tests. Registered as an iOS app in Firebase project `tusk-music`; its `GoogleService-Info.plist` goes in `ios/Elephant/` (gitignored).
+- [x] `GOOGLE_URL_SCHEME` set to the new Firebase app's `REVERSED_CLIENT_ID`
 - [ ] `MARKETING_VERSION` 1.0.0 (it's 0.1.0). `CURRENT_PROJECT_VERSION` goes up with every upload.
 - [ ] `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. The app uses only HTTPS, and this stops the encryption question on every upload.
 - [ ] An App Store Connect record. The display name is already `Tusk`, but the store name must be unique, so check whether you need something like "Tusk: Hum to Notes".
