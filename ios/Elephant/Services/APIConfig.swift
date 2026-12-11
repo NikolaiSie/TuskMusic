@@ -16,6 +16,11 @@ enum APIConfig {
         return url
     }()
 
+    /// The public privacy policy and support pages, always on the deployed server: they are what
+    /// App Store Connect links to, whichever server a debug build talks to.
+    static let privacyPolicy = deployed.appending(path: "privacy")
+    static let support = deployed.appending(path: "support")
+
     static var baseURL: URL {
         baseURL(environment: ProcessInfo.processInfo.environment, localServer: localServer)
     }

@@ -62,6 +62,17 @@ final class Login {
         try await Auth.auth().sendPasswordReset(withEmail: email)
     }
 
+    /// Delete the Firebase account. Firebase refuses unless the person signed in recently; that
+    /// comes back as `AccountDeletion.SignInAgain`.
+    func deleteUser() async throws {
+        guard let user = Auth.auth().currentUser else { return }
+        do {
+            try await user.delete()
+        } catch let error as NSError where error.code == AuthErrorCode.requiresRecentLogin.rawValue {
+            throw AccountDeletion.SignInAgain()
+        }
+    }
+
     func signOut() throws {
         try Auth.auth().signOut()
         GIDSignIn.sharedInstance.signOut()

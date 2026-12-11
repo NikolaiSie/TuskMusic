@@ -118,4 +118,24 @@ struct TranscriberTests {
         let folded = PitchTrack.foldPassing([raw(1.0, 1.05, 59), raw(1.06, 1.5, 60), raw(1.52, 1.6, 61)])
         #expect(folded == [raw(1.0, 1.6, 60)])
     }
+
+    private func heard(_ midi: Int, sung: Double) -> PitchTrack.RawNote {
+        PitchTrack.RawNote(start: 0, end: 1, midi: midi, pitch: sung, voicing: 0.9, wobble: 0.1, runnersUp: [])
+    }
+
+    @Test func anOutOfKeyNoteLeaningIntoTheKeyIsTheKeyNote() {
+        let cMajor = KeyDetection.scale("C major")
+        let moved = Transcriber.towardKey(heard(61, sung: 60.7), inKey: cMajor)
+        #expect(moved.midi == 60)
+        #expect(moved.runnersUp == [61])
+        #expect(Transcriber.towardKey(heard(66, sung: 66.2), inKey: cMajor).midi == 67)
+        #expect(Transcriber.towardKey(heard(62, sung: 62.4), inKey: cMajor).midi == 62) // in the key
+        #expect(Transcriber.towardKey(heard(61, sung: 61.05), inKey: cMajor).midi == 61) // sung on pitch
+    }
+
+    @Test func scalesNameTheirPitchClasses() {
+        #expect(KeyDetection.scale("A minor") == [9, 11, 0, 2, 4, 5, 7])
+        #expect(KeyDetection.scale("F♯ minor") == [6, 8, 9, 11, 1, 2, 4])
+        #expect(KeyDetection.scale("B♭ major") == [10, 0, 2, 3, 5, 7, 9])
+    }
 }

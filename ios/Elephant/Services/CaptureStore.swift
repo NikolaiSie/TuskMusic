@@ -18,6 +18,8 @@ final class CaptureStore {
     private(set) var changed: Set<Capture.ID> = []
     /// Goes up with every change, so the app can back up after one.
     private(set) var revision = 0
+    /// Whether a `Backup` of this store is under way.
+    @ObservationIgnored var isBackingUp = false
 
     let folder: URL
 
@@ -98,6 +100,15 @@ final class CaptureStore {
         change(&captures[index])
         if !unsent.contains(id) { changed.insert(id) }
         save()
+    }
+
+    /// Forget every capture and recording on this phone, for a deleted account.
+    func deleteEverything() {
+        captures = []
+        unsent = []
+        changed = []
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     // MARK: Backup's side

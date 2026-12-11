@@ -39,19 +39,23 @@ final class RouteStub: URLProtocol {
 struct BackupTests {
     init() { RouteStub.reset() }
 
-    private func backup(_ store: CaptureStore) throws -> Backup {
+    /// A client that talks to RouteStub.
+    func stubClient() throws -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteStub.self]
-        return Backup(store: store, client: APIClient(baseURL: try #require(URL(string: "http://test")),
-                                                      session: URLSession(configuration: config),
-                                                      idToken: { nil }))
+        return APIClient(baseURL: try #require(URL(string: "http://test")),
+                         session: URLSession(configuration: config), idToken: { nil })
+    }
+
+    private func backup(_ store: CaptureStore) throws -> Backup {
+        Backup(store: store, client: try stubClient())
     }
 
     private func serverHasNothing() {
         RouteStub.routes["GET /api/captures"] = (200, Data("[]".utf8))
     }
 
-    private func requests(_ method: String) -> [URLRequest] {
+    func requests(_ method: String) -> [URLRequest] {
         RouteStub.requests.filter { $0.httpMethod == method }
     }
 

@@ -20,6 +20,6 @@ The notes are the tune as written, in the key it was sung in: where the singer w
 Rules:
 
 - How to record one: open the app, snap four times at the tempo you'll hum, then hum. Keep it to one phrase.
-- Never tune the transcriber on a fragment and then report its score on the same fragment as progress. If the set gets too familiar, record ten new ones.
+- Never tune the transcriber on a fragment and then report its score on the same fragment as progress. Tune on the odd-numbered fragments (`eval/score.py --split tune`) and report progress on the even-numbered ones (`--split held`). If the set gets too familiar, record ten new ones.
 - Mix singers, keys and tempos. Thirty fragments from one voice measure one voice.
 - Recordings of copyrighted songs stay short (a phrase, not a chorus) and never leave this repo.

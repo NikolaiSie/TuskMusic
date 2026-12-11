@@ -23,6 +23,10 @@ MINOR_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯", "A", "B�
 # Every key the circle shows, so a key someone picks by hand is spelled like a detected one.
 KEYS = frozenset([f"{n} major" for n in MAJOR_NAMES] + [f"{n} minor" for n in MINOR_NAMES])
 
+# The scale degrees of each mode, in semitones from the tonic: major, and natural minor.
+MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
+MINOR_SCALE = (0, 2, 3, 5, 7, 8, 10)
+
 MIN_NOTES = 6  # fewer than this is a fragment, not a line
 MIN_PITCH_CLASSES = 4  # with three, too many keys fit equally well
 
@@ -35,6 +39,14 @@ class Pitched(Protocol):
 
     @property
     def duration_beats(self) -> float: ...
+
+
+def scale(key: str) -> frozenset[int]:
+    """The pitch classes (0 = C) of a key as detect() names it, like "D minor"."""
+    name, mode = key.split()
+    names, steps = (MAJOR_NAMES, MAJOR_SCALE) if mode == "major" else (MINOR_NAMES, MINOR_SCALE)
+    tonic = names.index(name)
+    return frozenset((tonic + step) % 12 for step in steps)
 
 
 def detect(notes: Sequence[Pitched]) -> str | None:

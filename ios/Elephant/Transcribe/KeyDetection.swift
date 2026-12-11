@@ -14,6 +14,9 @@ enum KeyDetection {
     // Spelled as on the Key tab's circle of fifths.
     static let majorNames = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"]
     static let minorNames = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯", "A", "B♭", "B"]
+    // The scale degrees of each mode, in semitones from the tonic: major, and natural minor.
+    static let majorScale = [0, 2, 4, 5, 7, 9, 11]
+    static let minorScale = [0, 2, 3, 5, 7, 8, 10]
     static let minNotes = 6 // fewer than this is a fragment, not a line
     static let minPitchClasses = 4 // with three, too many keys fit equally well
 
@@ -33,6 +36,15 @@ enum KeyDetection {
             }
         }
         return best?.name
+    }
+
+    /// The pitch classes (0 = C) of a key as `detect` names it, like "D minor".
+    static func scale(_ key: String) -> Set<Int> {
+        let parts = key.split(separator: " ").map(String.init)
+        guard parts.count == 2 else { return [] }
+        let (names, steps) = parts[1] == "major" ? (majorNames, majorScale) : (minorNames, minorScale)
+        guard let tonic = names.firstIndex(of: parts[0]) else { return [] }
+        return Set(steps.map { (tonic + $0) % 12 })
     }
 
     /// Pearson's correlation, as numpy.corrcoef gives it.

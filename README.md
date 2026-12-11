@@ -73,7 +73,7 @@ Check the current pricing pages before relying on these. When the database nears
    ```sh
    PROJECT=<firebase-project-id> sh scripts/setup-gcp.sh
    ```
-5. **GitHub.** Run the three `gh variable set` commands the script prints, then push to `main`. The `deploy` job is skipped until those variables exist.
+5. **GitHub.** Run the three `gh variable set` commands the script prints, then push to `main`. The `deploy` job is skipped until those variables exist. Also set `CONTACT_EMAIL`, the address the public `/privacy` and `/support` pages give: `gh variable set CONTACT_EMAIL --body <address>`.
 6. **The app's server address.** After the first deploy, put the service's URL (the script prints the command that finds it) in `ios/Elephant/Services/APIConfig.swift`. Until then the app points at a placeholder that never resolves.
 
 Setting a budget alert on the billing account is also worthwhile.
