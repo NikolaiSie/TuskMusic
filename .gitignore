@@ -1,0 +1,40 @@
+# macOS
+.DS_Store
+
+# Secrets: never commit these. Copy the .example next to each one instead.
+.env
+*.env
+!.env.example
+GoogleService-Info.plist
+# Your laptop's address, for a debug build to use instead of the deployed server
+ios/Elephant/Services/LocalServer.plist
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.uv-cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Server runtime data (the dev database and uploaded recordings)
+server/var/
+
+
+# Xcode
+ios/build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+
+# Eval output
+eval/metrics.txt
+eval/swift-out/
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
+.neon
+.env.local

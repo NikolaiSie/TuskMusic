@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elephant analytics</title>
+<style>
+  :root { --bg:#f7f7f5; --fg:#18201c; --muted:#5f6b65; --line:#d9ded9; --bar:#1f6f5a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121816; --fg:#e8ede9; --muted:#a3b2aa; --line:#2a3733; --bar:#6fc7a9; }
+  }
+  body { margin:0; padding:32px 16px 64px; background:var(--bg); color:var(--fg);
+         font:16px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; display:grid; gap:36px; }
+  h1 { font-size:32px; margin:0; } h2 { font-size:18px; margin:0 0 10px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; }
+  .tile { border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .tile .n { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .tile .l { color:var(--muted); font-size:14px; }
+  .row { display:grid; grid-template-columns:120px 1fr 48px; gap:10px; align-items:center;
+         font-size:14px; font-variant-numeric:tabular-nums; }
+  .track { height:10px; background:var(--line); border-radius:5px; overflow:hidden; }
+  .fill { height:100%; background:var(--bar); }
+  .empty { color:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums; }
+  td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Analytics</h1>
+
+  <section class="tiles" aria-label="Totals">
+    <div class="tile"><div class="n">{{ s.captures }}</div><div class="l">captures</div></div>
+    <div class="tile"><div class="n">
+      {%- if s.mean_pitch_confidence is not none %}{{ "%.0f"|format(s.mean_pitch_confidence * 100) }}%{% else %}–{% endif -%}
+    </div><div class="l">mean pitch confidence</div></div>
+    <div class="tile"><div class="n">
+      {%- if s.latest_note_accuracy is not none %}{{ "%.0f"|format(s.latest_note_accuracy * 100) }}%{% else %}–{% endif -%}
+    </div><div class="l">note accuracy, latest eval</div></div>
+  </section>
+
+  <section>
+    <h2>Captures by day</h2>
+    {% for day, n in s.captures_by_day.items() %}
+      <div class="row"><span>{{ day }}</span>
+        <div class="track"><div class="fill" style="width: {{ (n / day_max * 100)|round(1) }}%"></div></div>
+        <span>{{ n }}</span></div>
+    {% else %}<p class="empty">No captures yet.</p>{% endfor %}
+  </section>
+
+  <section>
+    <h2>What people do</h2>
+    {% for name, n in s.events_by_name.items() %}
+      <div class="row"><span>{{ name }}</span>
+        <div class="track"><div class="fill" style="width: {{ (n / event_max * 100)|round(1) }}%"></div></div>
+        <span>{{ n }}</span></div>
+    {% else %}<p class="empty">No events yet.</p>{% endfor %}
+  </section>
+
+  <section>
+    <h2>Transcriber against the thirty fragments</h2>
+    {% if runs %}
+    <table>
+      <thead><tr><th>When</th><th>Commit</th><th>Fragments</th><th>Note accuracy</th></tr></thead>
+      <tbody>
+      {% for r in runs %}
+        <tr><td>{{ r.at.strftime("%b %d %H:%M") }}</td><td><code>{{ r.commit[:8] }}</code></td>
+            <td>{{ r.fragments }}</td><td>{{ "%.1f"|format(r.note_accuracy * 100) }}%</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">No eval runs yet. <code>make eval</code> records one in the
+      database <code>ELEPHANT_DATABASE_URL</code> names.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>The fragments</h2>
+    {% if fragments %}
+    <p>{{ with_truth }} of {{ fragments|length }} have a truth file. Only those are scored
+      {%- if with_truth < fragments|length %}; the rest wait for someone to write down the notes
+      sung and check them by ear{% endif %}.</p>
+    <table>
+      <thead><tr><th>Recording</th><th>Truth</th></tr></thead>
+      <tbody>
+      {% for f in fragments %}
+        <tr><td>{{ f.name }}</td><td{% if not f.has_truth %} class="empty"{% endif %}>
+          {%- if not f.has_truth %}No truth file yet
+          {%- elif f.true_notes is none %}Truth file can't be read
+          {%- else %}{{ f.true_notes }} note{{ "" if f.true_notes == 1 else "s" }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">No fragments on this server.</p>{% endif %}
+  </section>
+</main>
+</body>
+</html>

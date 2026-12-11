@@ -1,0 +1,18 @@
+included:
+  - Elephant
+  - ElephantTests
+excluded:
+  - build
+opt_in_rules:
+  - force_unwrapping
+  - empty_count
+  - first_where
+  - sorted_first_last
+  - closure_spacing
+line_length:
+  warning: 120
+  error: 140
+identifier_name:
+  excluded: [id, ok]
+force_unwrapping:
+  severity: warning
