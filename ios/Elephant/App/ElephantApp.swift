@@ -13,7 +13,9 @@ struct ElephantApp: App {
                 if login.needsSignIn {
                     SignInView(login: login)
                 } else {
-                    RootView()
+                    // A new person signing in gets their own captures: a new store, from scratch.
+                    RootView(owner: login.userID ?? "local")
+                        .id(login.userID)
                         .environment(login)
                 }
             }

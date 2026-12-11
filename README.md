@@ -15,10 +15,10 @@ Tusk started as Team Elephant's project for ENGI E4502 at Columbia (Aidan Scamby
    Firebase Auth for sign-in             Cloud Run (deployed)                     Neon (deployed)
 ```
 
-- **`ios/`**: the SwiftUI app. One tab each for Capture, Files and Key. Sign-in is Firebase Auth.
-- **`server/`**: the FastAPI service. It stores captures, turns each recording into notes and a key, and serves an analytics page at `/analytics`. Tables are in `server/app/models.py`, with Alembic migrations in `server/migrations/`.
+- **`ios/`**: the SwiftUI app. One tab each for Capture, Files and Key. Sign-in is Firebase Auth. It works offline: it turns each take into notes on the phone (`ios/Elephant/Transcribe/`) and keeps captures there, backing them up to the server when it can.
+- **`server/`**: the FastAPI service. It backs up captures, turns each recording into notes and a key with the Python transcriber the phone's is ported from, and serves an analytics page at `/analytics`. Tables are in `server/app/models.py`, with Alembic migrations in `server/migrations/`.
 - **`docs/openapi.json`**: the API the app is built against. A test fails if the server drifts from it; `make openapi` regenerates it after a deliberate change.
-- **`eval/`**: thirty hummed fragments with known notes, and the scorer (`make eval`).
+- **`eval/`**: thirty hummed fragments with known notes, and the scorer (`make eval` for the server's transcriber, `make ios-eval` for the phone's).
 - **`docs/launch.md`**: what's left before the App Store. **`docs/decisions.md`**: why it's built this way.
 
 ## Run it
@@ -62,7 +62,7 @@ Every push to `main` runs CI (`.github/workflows/ci.yml`). If the checks pass, i
 | Images | Artifact Registry | A few cents a month |
 | HTTPS | Cloud Run's `*.run.app` address | Free |
 
-Check the current pricing pages before relying on these. When the database nears 0.5 GB, either move recordings to Cloud Storage (`captures.py` and the `audio` column) or move to Neon's paid plan. The first upload after the app has been idle waits for an instance to start and load librosa, a few seconds more than usual. If that's too slow, add `--min-instances 1` to the deploy step, at a few dollars a month.
+Check the current pricing pages before relying on these. When the database nears 0.5 GB, either move recordings to Cloud Storage (`captures.py` and the `audio` column) or move to Neon's paid plan. The first backup after the service has been idle waits for an instance to start and load librosa. Nobody waits on it, because the phone reads its own notes; if it ever matters, add `--min-instances 1` to the deploy step, at a few dollars a month.
 
 ### One-time setup
 

@@ -1,22 +1,24 @@
 import SwiftUI
 
-/// One capture: its notes, its name, and where it goes next.
+/// One capture: its notes, its name, and where it goes next. Changes are saved on the phone
+/// at once and backed up later.
 struct CaptureDetailView: View {
-    @State private var capture: Capture
-    /// Tells the list that this capture has moved or been renamed.
-    let onMove: () async -> Void
+    let id: Capture.ID
 
+    @Environment(CaptureStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var error: String?
     @State private var isRenaming = false
     @State private var draftName = ""
 
-    init(capture: Capture, onMove: @escaping () async -> Void) {
-        _capture = State(initialValue: capture)
-        self.onMove = onMove
+    var body: some View {
+        if let capture = store.capture(id: id) {
+            details(capture)
+        } else {
+            ContentUnavailableView("Not on this phone", systemImage: "questionmark.folder")
+        }
     }
 
-    var body: some View {
+    private func details(_ capture: Capture) -> some View {
         List {
             Section("Notes") {
                 if capture.notes.isEmpty {
@@ -45,8 +47,6 @@ struct CaptureDetailView: View {
                 } else {
                     Button("Move to Trash", role: .destructive) { move(to: .trashed, event: .captureTrashed) }
                 }
-            } footer: {
-                if let error { Text(error) }
             }
         }
         .navigationTitle(CaptureSummary.title(for: capture))
@@ -67,27 +67,12 @@ struct CaptureDetailView: View {
     }
 
     private func rename(to name: String) {
-        Task {
-            do {
-                capture = try await APIClient().rename(capture, to: name)
-                await onMove()
-                error = nil
-            } catch {
-                self.error = error.localizedDescription
-            }
-        }
+        store.rename(id, to: name)
     }
 
     private func move(to status: Capture.Status, event: AnalyticsEvent?) {
-        Task {
-            do {
-                try await APIClient().move(capture, to: status)
-                if let event { Analytics.record(event) }
-                await onMove()
-                dismiss()
-            } catch {
-                self.error = error.localizedDescription
-            }
-        }
+        store.move(id, to: status)
+        if let event { Analytics.record(event) }
+        dismiss()
     }
 }

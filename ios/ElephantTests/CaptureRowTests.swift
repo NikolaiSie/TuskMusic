@@ -54,14 +54,6 @@ struct CaptureNameTests {
         #expect(CaptureSummary.title(for: unnamed).hasPrefix("Capture · "))
     }
 
-    @Test func sendsTheName() throws {
-        #expect(String(bytes: try APIClient.renameBody("Verse"), encoding: .utf8) == #"{"name":"Verse"}"#)
-    }
-
-    @Test func clearingSendsNullRatherThanNothing() throws {
-        #expect(String(bytes: try APIClient.renameBody(nil), encoding: .utf8) == #"{"name":null}"#)
-    }
-
     @Test func decodesANameFromTheServer() throws {
         let json = try #require(String(bytes: WireFormatTests.capture, encoding: .utf8))
             .replacingOccurrences(of: #""status": "inbox""#, with: #""name": "Hook", "status": "inbox""#)

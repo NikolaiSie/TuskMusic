@@ -1,6 +1,7 @@
 import Foundation
 
-/// One hummed idea. Mirrors `CaptureOut` in docs/openapi.json; the server is the source of truth.
+/// One hummed idea. Mirrors `CaptureOut` in docs/openapi.json. The phone keeps its own copy
+/// (`CaptureStore`) and the server backs it up.
 struct Capture: Codable, Identifiable, Hashable {
     enum Status: String, Codable {
         case inbox, kept, trashed
@@ -14,7 +15,7 @@ struct Capture: Codable, Identifiable, Hashable {
     var status: Status
     let tempoBpm: Double?
     let beatOnsets: [Double]
-    let key: String?
+    var key: String?
     /// Whether the person set the key by hand, rather than the detector guessing it. Optional
     /// in the decoder too, so a server from before migration 0004 still decodes.
     var keyCorrected: Bool?
